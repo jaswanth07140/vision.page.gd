@@ -1,0 +1,7 @@
+# Server-only secrets — never commit these. The live copies live on the
+# server (vision-config.php holds the engine endpoint and keys) and are
+# deliberately not part of this repo.
+vision-config.php
+probe-engine.php
+*.env
+.env*

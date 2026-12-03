@@ -16,3 +16,10 @@ Source of the Vision website — the page, its PHP endpoints, service worker, an
 - If the brain shards change, bump `BRAIN_V` in `index.html` and the `?v=` on the shard URLs together.
 - Icons and images (PNG) are not in this repo — the upload route used here carries text files only. They live on the server and in the local site folder.
 - `brain-web.json` (the single-file brain fallback, ~17 MB) is regenerated from the brain and is too large for this route; the shards above are the current set.
+
+## Security
+
+- This repo is public by choice: everything in it is already visible to anyone who visits the site. The brain shards are Wikipedia-derived and name-scrubbed; the `X-Vision-Client` header is an abuse filter, not a secret.
+- The real secrets live only in the server's `vision-config.php` (engine endpoint and key, memory-service keys). It is gitignored here and must never be committed — see `.gitignore`.
+- **If a key is ever compromised:** rotate it where it is issued, then update the value in the server's `vision-config.php`. Every endpoint reads that file at runtime, so nothing else needs to change and no deploy is required.
+- Doors to the live site: the InfinityFree control panel (files/config) and this GitHub account (source). Keep both accounts' passwords in a password manager.
