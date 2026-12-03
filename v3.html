@@ -1,0 +1,3100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vision</title>
+<meta name="description" content="Vision — ask anything. Its own brain is the engine, and it can reach free models when you want more.">
+<link rel="icon" type="image/png" href="orb-icon.png?v=5">
+<link rel="apple-touch-icon" href="apple-touch-icon-v9.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192-v9.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512-v9.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta property="og:title" content="Vision">
+<meta property="og:description" content="Ask anything. Its own brain, plus optional free models.">
+<meta property="og:image" content="https://vision.page.gd/icon-512-v9.png">
+<meta name="theme-color" content="#050506">
+<style>
+  :root{
+    --bg:#ffffff; --side:#f7f7f8; --panel:#ffffff; --line:#e5e5e5; --line2:#efefef;
+    --text:#0d0d0d; --dim:#8e8ea0; --dim2:#b4b4bc;
+    --ink:#141414; --accent:#1f66c2; --accent-soft:#eaf1fa;
+    --r:14px; --side-w:260px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--text); background:var(--bg);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    display:flex; min-height:100dvh; overflow:hidden;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  a{color:inherit;text-decoration:none}
+  svg{display:block}
+
+  /* ---------- layout ---------- */
+  .app{display:flex; width:100%; height:100dvh; min-height:0}
+  .side{
+    width:var(--side-w); flex:0 0 var(--side-w); background:var(--side);
+    border-right:1px solid var(--line); display:flex; flex-direction:column;
+    padding:10px 8px 8px; transition:margin-left .22s, width .22s;
+    overflow:hidden;
+  }
+  body.side-collapsed .side{flex:0 0 0; margin-left:calc(-1 * var(--side-w)); width:0; padding:0; border-right:0; overflow:hidden}
+  .main{flex:1; min-width:0; display:flex; flex-direction:column; position:relative}
+  .drawer{
+    position:fixed; top:0; right:0; bottom:0; left:var(--side-w);
+    background:#fff; border-left:1px solid var(--line);
+    display:none; flex-direction:column; z-index:40;
+  }
+  body.drawer-open .drawer{display:flex}
+  body.side-collapsed .drawer{left:0}
+  @media (max-width:900px){ .drawer{left:0} }
+
+  /* ---------- sidebar ---------- */
+  .side-top{display:flex;align-items:center;gap:6px;padding:4px 6px 8px}
+  .side-brand{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:6px 8px;border-radius:8px}
+  .side-brand:hover{background:#ececee}
+  .side-brand .logo{width:22px;height:22px}
+  .side-brand .name{font-weight:600;font-size:14px;letter-spacing:-.01em}
+  .icon-btn{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--dim)}
+  .icon-btn:hover{background:#ececee;color:var(--text)}
+  .icon-btn svg{width:16px;height:16px}
+  .newchat{
+    display:flex;align-items:center;gap:8px;margin:4px 6px 10px;padding:9px 10px;
+    border-radius:8px; font-size:14px; font-weight:500; color:var(--text);
+    border:1px solid var(--line); background:#fff;
+  }
+  .newchat:hover{background:#f2f2f4}
+  .newchat svg{width:15px;height:15px}
+  .side-nav{display:flex;flex-direction:column;gap:2px;margin:0 0 8px}
+  .side-nav-item{
+    display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;
+    font-size:14px;color:var(--text); text-align:left;
+  }
+  .side-nav-item:hover{background:#ececee}
+  .side-nav-item svg{width:16px;height:16px;color:var(--dim)}
+  .side-section{font-size:12px;color:var(--dim);font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:10px 10px 4px}
+  .side-recents{flex:1;overflow:auto;min-height:0;padding:0 6px}
+  .recent{display:block;width:100%;text-align:left;padding:7px 8px;border-radius:7px;font-size:13.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .recent:hover{background:#ececee}
+
+  /* ---------- topbar ---------- */
+  .topbar{position:fixed;top:0;right:0;display:flex;gap:6px;padding:12px 16px;z-index:30;transition:padding-right .22s}
+  .tb{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--dim);border:1px solid transparent}
+  .tb:hover{background:#f2f2f4;border-color:var(--line);color:var(--text)}
+  .tb svg{width:17px;height:17px}
+
+  /* ---------- main empty state ---------- */
+  .stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px 40px;min-height:0;overflow:auto}
+  .stage.has-thread{justify-content:flex-start}
+  .empty{width:100%;max-width:768px;display:flex;flex-direction:column;align-items:center;gap:26px}
+  .empty-title{font-size:34px;font-weight:600;letter-spacing:-.02em;margin:0;text-align:center}
+  .wordmark{display:inline-flex;flex-direction:column}
+  .wordmark .wm-text{font-size:64px;font-weight:800;letter-spacing:.14em;line-height:1;background:linear-gradient(180deg,#f8fafc 0%,#d7dee8 28%,#5d6b80 49%,#e8edf3 53%,#97a5ba 74%,#3f4c61 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 3px rgba(15,23,42,.35))}
+  .wordmark .wm-rule{align-self:flex-end;width:44%;height:3px;border-radius:2px;background:#e5322d;margin-bottom:10px}
+  .loadstatus{font-size:13px;color:var(--dim2);margin:0;text-align:center;transition:opacity .3s}
+  .loadstatus.done{opacity:1}
+  .composer-wrap{width:100%;max-width:768px}
+  .stage.has-thread .composer-wrap{position:sticky;bottom:0;background:var(--bg);padding:10px 0 2px;z-index:5}
+  /* composer lives inside #empty, which the thread state hides — keep ONLY the
+     composer visible there, below the thread, so follow-up questions can be asked */
+  #stage.has-thread .empty{display:flex;order:2}
+  #stage.has-thread #thread{order:1}
+  #stage.has-thread .empty .empty-title,
+  #stage.has-thread .empty .orb-stage,
+  #stage.has-thread .empty .loadstatus,
+  #stage.has-thread .empty .quick{display:none}
+  .imggrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .imggrid figure{margin:0}
+  .imggrid img{width:100%;height:110px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+  .imggrid figcaption{font-size:11px;color:var(--dim2);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kv a{color:var(--accent);text-decoration:none}
+  .kv a:hover{text-decoration:underline}
+  .quick{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .quick-card{
+    display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:12px;
+    border:1px solid var(--line);background:#fff;font-size:14px;color:var(--text);
+  }
+  .quick-card:hover{background:#f7f7f8}
+  .quick-card svg{width:16px;height:16px;color:var(--dim)}
+
+  /* ---------- thread ---------- */
+  .thread{display:none;width:100%;max-width:768px;margin:0 auto;padding:0 0 24px}
+  .stage.has-thread .thread{display:block}
+  .stage.has-thread .empty{display:none}
+  .msg{margin:0 0 22px;display:flex;gap:12px}
+  .msg .who{flex:0 0 28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:#d0d0ce}
+  .msg.me .who{background:var(--ink)}
+  .msg .body{white-space:pre-wrap;word-wrap:break-word;padding-top:2px;flex:1;min-width:0;font-size:16px;line-height:1.65}
+  .msg .src{margin-top:8px;font-size:12px;color:var(--dim2)}
+
+  /* ---------- composer (pill) ---------- */
+  #composer{width:100%}
+  .box{
+    background:#fff;border:1px solid var(--line);border-radius:28px;
+    box-shadow:0 1px 2px rgba(0,0,0,.03),0 6px 20px -14px rgba(0,0,0,.18);
+    padding:10px 10px 10px 8px;display:flex;align-items:center;gap:4px;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .box:focus-within{border-color:#cfcfcf;box-shadow:0 1px 2px rgba(0,0,0,.03),0 8px 24px -16px rgba(0,0,0,.22)}
+  #q{
+    flex:1;min-width:0;border:0;outline:0;resize:none;background:transparent;color:var(--text);
+    font-size:16px;line-height:1.5;min-height:24px;max-height:200px;padding:6px 4px;
+    font-family:inherit;
+  }
+  #q::placeholder{color:var(--dim2)}
+  .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--dim);font-size:20px;line-height:1;flex:0 0 32px}
+  .ic:hover{background:#f2f2f4;color:var(--text)}
+  .think{
+    display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:8px;
+    color:var(--dim);font-size:13.5px;white-space:nowrap;
+  }
+  .think:hover{background:#f2f2f4;color:var(--text)}
+  .think.on{background:var(--accent-soft);color:var(--accent)}
+  .think svg{width:14px;height:14px}
+  #mic{color:var(--dim)}
+  #mic.on{color:#b3261e}
+  #send{
+    width:32px;height:32px;border-radius:50%;flex:0 0 32px;
+    background:#e8e8e6;color:#b3b3ae;display:grid;place-items:center;transition:.15s;
+  }
+  #send.on{background:var(--accent);color:#fff}
+  #send svg{width:16px;height:16px}
+  .composer-hint{font-size:12px;color:var(--dim2);text-align:center;margin:10px 0 0}
+
+  /* ---------- popup ---------- */
+  .pop{position:fixed;z-index:60;background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 20px 44px -24px rgba(0,0,0,.38);padding:6px;max-height:min(52vh,420px);overflow:auto}
+  .pop[hidden]{display:none}
+  .pi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 11px;border-radius:9px;font-size:14.5px;color:var(--text)}
+  .pi:hover,.pi.on{background:#f3f3f1}
+  .pi .pt{font-weight:500;white-space:nowrap}
+  .pi .ph{margin-left:auto;color:var(--dim2);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---------- drawer ---------- */
+  #drawer .dhead{display:flex;align-items:center;gap:4px;padding:10px 10px 8px}
+  #drawer .dhead .grow{flex:1}
+  .dbtn{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--dim)}
+  .dbtn:hover{background:#f3f3f1;color:var(--text)}
+  .dbtn svg{width:15px;height:15px}
+  #tabs{display:none}
+  .tab{padding:7px 11px;border-radius:8px;font-size:14px;color:var(--dim)}
+  .tab[aria-selected="true"]{background:#f2f2f0;color:var(--text);font-weight:500}
+  .pane{display:none;padding:18px 16px;overflow:auto;flex:1;width:100%;max-width:880px;margin:0 auto}
+  .pane.on{display:block}
+  .pane h4{margin:2px 0 10px;font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim2);font-weight:600}
+  .field{display:flex;gap:6px;margin:0 0 10px}
+  .field input{
+    flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:10px;padding:0 12px;
+    font:inherit;font-size:14.5px;outline:0;background:#fff;color:var(--text)
+  }
+  .field input:focus{border-color:#cfcfca}
+  .btn{height:38px;padding:0 14px;border-radius:10px;background:var(--ink);color:#fff;font-size:14px;font-weight:500}
+  .btn.ghost{background:#f3f3f1;color:#3a3a36}
+  .res{border:1px solid var(--line2);border-radius:10px;padding:10px 11px;margin:0 0 8px;background:#fdfdfc}
+  .res b{display:block;font-size:15px;margin-bottom:4px}
+  .res p{margin:0;font-size:14px;color:#5f5f5b;line-height:1.55}
+  .res .u{display:block;margin-top:7px;font-size:12.5px;color:var(--dim2);word-break:break-all}
+  .kv{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line2);font-size:14px}
+  .kv span:last-child{color:var(--dim)}
+  .hint{font-size:13px;color:var(--dim2);line-height:1.55;margin:10px 0 0;overflow-wrap:anywhere}
+  .sk{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid var(--line2)}
+  .sk span:last-child{color:var(--dim2);font-size:12px}
+  #drawer .dhead strong{font-size:15px;padding-left:6px}
+  .recent-row{display:flex;align-items:center;border-radius:7px}
+  .recent-row:hover{background:#ececee}
+  .recent-row .recent{flex:1}
+  .recent-x{width:22px;height:22px;border-radius:6px;color:var(--dim2);font-size:15px;line-height:1;display:grid;place-items:center;flex:0 0 auto;margin-right:4px;background:none;border:0;cursor:pointer}
+  .recent-x:hover{background:#ddd;color:var(--text)}
+  .recent-dots{width:22px;height:22px;border-radius:6px;color:var(--dim2);display:grid;place-items:center;flex:0 0 auto;background:none;border:0;cursor:pointer;opacity:.55}
+  .recent-dots:hover{background:#ddd;color:var(--text);opacity:1}
+  .recent-dots svg{width:15px;height:15px}
+  .recent .ric{width:12px;height:12px;vertical-align:-1px;margin-right:5px;color:var(--dim2)}
+  .recent-rename{flex:1;min-width:0;font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--text)}
+  .side-recents-arch{overflow:auto;max-height:132px;padding:0 6px;flex:0 0 auto}
+  .arch-head{cursor:pointer}
+  .rmenu{position:fixed;z-index:80;width:230px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 40px -12px rgba(0,0,0,.25);padding:5px}
+  .rmi{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--text);background:none;border:0;cursor:pointer}
+  .rmi:hover{background:#f2f2f0}
+  .rmi .rk{margin-left:auto;color:var(--dim2);font-size:12.5px}
+  .rmi.danger{color:#d92d20}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:90;background:#1c1c1e;color:#fff;font-size:13.5px;padding:9px 14px;border-radius:999px;box-shadow:0 10px 30px -8px rgba(0,0,0,.4);max-width:88vw;text-align:center}
+  .owner{font-size:13px;color:var(--dim);margin:-4px 0 12px}
+  .owner b{color:var(--text)}
+  .agent{cursor:pointer}
+  .agent:hover{border-color:#cfcfca}
+  .cthread{display:flex;flex-direction:column;gap:14px;padding:6px 0 12px}
+  .cname{font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim2);margin-bottom:3px;font-weight:600}
+  .vchips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .vchip{border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-size:13px;background:#fff;cursor:pointer}
+  .vchip:hover{background:#f3f3f1}
+  .term{background:#101014;color:#e9e9e6;border-radius:12px;padding:14px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.65}
+  .term-out{white-space:pre-wrap;max-height:52vh;overflow:auto;overflow-wrap:anywhere}
+  .term-line{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .term-line span{color:#7ee787;flex:0 0 auto}
+  .term-line input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:inherit;font:inherit}
+  .rpanel{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:94vw;background:#fff;border-left:1px solid var(--line);box-shadow:-18px 0 44px -30px rgba(0,0,0,.3);display:none;flex-direction:column;z-index:45}
+  body.rpanel-on .rpanel{display:flex}
+  .rpanel .dhead{display:flex;align-items:center;gap:4px;padding:10px 10px 8px}
+  .rpanel .dhead strong{font-size:15px;padding-left:6px}
+  .rpanel .dhead .grow{flex:1}
+  .rtabs{display:flex;gap:2px;padding:0 10px 8px;border-bottom:1px solid var(--line2)}
+  .rtab{padding:7px 11px;border-radius:8px;font-size:14px;color:var(--dim)}
+  .rtab[aria-selected="true"]{background:#f2f2f0;color:var(--text);font-weight:500}
+  .rpane{display:none;padding:14px 12px;overflow:auto;flex:1}
+  .rpane.on{display:block}
+  .rrow{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:1px solid var(--line2);border-radius:12px;margin-bottom:10px;font-size:15px;text-align:left;background:#fff;color:var(--text)}
+  .rrow:hover{background:#fafaf9;border-color:var(--line)}
+  .rrow svg{width:18px;height:18px;color:var(--dim);flex:none}
+  .rrow .grow{flex:1}
+  .kbd{font-size:11px;color:var(--dim);background:#f2f2f0;border-radius:6px;padding:3px 7px;letter-spacing:.04em}
+  .pl-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .pl-sub{font-size:14.5px;color:var(--dim)}
+  .pl-search{margin-left:auto;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;width:230px;max-width:60vw;background:#fff;color:var(--text)}
+  .pl-sec{font-size:16px;font-weight:600;margin:22px 0 6px}
+  .pl-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 30px}
+  @media (max-width:760px){.pl-grid{grid-template-columns:1fr}}
+  .pl-card{display:flex;align-items:center;gap:12px;padding:10px 6px;border-radius:12px}
+  .pl-card:hover{background:#fafaf9}
+  .pl-ic{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;color:#fff;flex:none}
+  .pl-meta{display:flex;flex-direction:column;min-width:0}
+  .pl-meta b{font-size:15px;font-weight:600}
+  .pl-meta span{font-size:13.5px;color:var(--dim)}
+  .pl-add{margin-left:auto;width:32px;height:32px;border-radius:50%;font-size:19px;line-height:1;color:var(--dim);flex:none}
+  .pl-add:hover{background:#f2f2f0;color:var(--text)}
+  #plnote.show{background:#eef4fc;border:1px solid #c9dcf5;color:var(--text);border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.45}
+  #skilllist{display:flex;flex-wrap:wrap;gap:14px 18px}
+  .sk-tile{display:flex;flex-direction:column;align-items:center;gap:6px;width:74px;text-align:center}
+  .sk-tile .pl-ic{width:42px;height:42px;border-radius:11px;font-size:18px}
+  .sk-tile span{font-size:11.5px;color:var(--dim);line-height:1.25}
+
+  @media (max-width:768px){
+    .side{position:fixed;left:0;top:0;bottom:0;z-index:50;box-shadow:4px 0 24px rgba(0,0,0,.12)}
+    body.side-collapsed .side{margin-left:calc(-1 * var(--side-w))}
+    .empty-title{font-size:26px}
+    .quick{gap:8px}
+    .stage{padding-top:64px}
+    body.side-collapsed #openSide{display:grid}
+    body:not(.side-collapsed) #openSide{display:none}
+  }
+  #openSide{display:none;position:fixed;top:12px;left:12px;z-index:30;background:#17171a;border:1px solid #2a2a30;color:#e8e8ea;width:42px;height:42px;border-radius:11px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+  #openSide svg{width:21px;height:21px}
+  /* the way back must exist at EVERY width, not just on phones (2026-11-24) */
+  body.side-collapsed #openSide{display:grid}
+  /* desktop: collapse = a slim icon rail, like the reference (2026-11-24) */
+  @media (min-width:769px){
+    body.side-collapsed .side{flex:0 0 60px;width:60px;margin-left:0;padding:10px 8px;border-right:1px solid var(--line);overflow:hidden}
+    body.side-collapsed .side-top{flex-direction:column;gap:8px;align-items:center}
+    body.side-collapsed .side-brand{flex:none;padding:4px}
+    body.side-collapsed .side-brand .name{display:none}
+    body.side-collapsed .newchat{font-size:0;justify-content:center;padding:11px 0;gap:0}
+    body.side-collapsed .side-nav-item{font-size:0;justify-content:center;padding:11px 0;gap:0}
+    body.side-collapsed .side-section, body.side-collapsed .side-recents, body.side-collapsed .side-recents-arch{display:none}
+    body.side-collapsed #collapseSide svg{transform:scaleX(-1)}
+    body.side-collapsed #openSide{display:none}
+    body.side-collapsed .drawer{left:60px}
+  }
+  @media (max-width:480px){
+    .composer-hint{display:none}
+    .wordmark .wm-text{font-size:42px}
+    .pl-search{width:100%;margin-left:0}
+    .stage{padding-left:12px;padding-right:12px}
+  }
+  #callUI { display:none; position:fixed; inset:0; z-index:80; background:radial-gradient(600px 400px at 50% 38%, rgba(255,150,50,.13), transparent 70%), var(--bg); flex-direction:column; align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; }
+  #callUI.open { display:flex; }
+  .callCore { width:150px; height:150px; animation:callPulse 2.6s ease-in-out infinite; }
+  @keyframes callPulse { 0%,100% { transform:scale(.97); } 50% { transform:scale(1.03); } }
+  #callStatus { font-size:20px; font-weight:600; margin:0; color:var(--text); }
+  #callHeard { color:var(--dim); min-height:22px; margin:0; max-width:520px; }
+  #endCall { background:#d64545; color:#fff; border:0; border-radius:999px; padding:13px 30px; font-size:16px; font-weight:600; cursor:pointer; }
+  .callHint { color:var(--dim); font-size:12.5px; max-width:420px; margin:0; line-height:1.5; }
+  #wakeChip { display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:94px; z-index:70; background:#fff; color:#5a6070; border:1px solid #e3e1ea; border-radius:999px; padding:5px 12px; font-size:12px; box-shadow:0 2px 10px rgba(30,40,80,.08); }
+  #wakeChip.on { display:block; }
+  #wakeUI { display:none; position:fixed; inset:0; z-index:75; background:radial-gradient(620px 420px at 50% 38%, rgba(255,150,50,.12), transparent 70%), var(--bg); flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; padding:24px; }
+  #wakeUI.open { display:flex; }
+  .wakeLogoWrap { position:relative; width:176px; height:176px; display:flex; align-items:center; justify-content:center; }
+  .wakeLogo { width:152px; height:152px; animation:wakeBreathe 2.6s ease-in-out infinite; }
+  .wakeRing { position:absolute; inset:0; border:2px solid rgba(255,160,60,.45); border-radius:50%; animation:ringOut 2.2s ease-out infinite; pointer-events:none; }
+  .wakeRing.r2 { animation-delay:1.1s; }
+  @keyframes wakeBreathe { 0%,100% { transform:scale(.96); } 50% { transform:scale(1.04); } }
+  @keyframes ringOut { 0% { transform:scale(.62); opacity:.8; } 100% { transform:scale(1.28); opacity:0; } }
+  #wakeStatus { font-size:17px; margin:0; color:var(--text); }
+  #wakeHeard { font-size:14px; color:var(--dim); margin:0; min-height:18px; max-width:520px; }
+
+  /* ---------- Meta-style restyle (2026-11-23) — soft, airy, centered ---------- */
+  .side{background:#f9f9fa}
+  .side-nav-item{padding:10px 12px;border-radius:12px;font-size:14.5px}
+  .side-nav-item:hover{background:#eeeef0}
+  .newchat{border-radius:12px;padding:10px 12px}
+  .recent{border-radius:10px;padding:8px 10px}
+  .recent:hover{background:#eeeef0}
+  .side-brand .name{font-size:15px}
+  .tb{border-radius:10px}
+  .box{
+    border-radius:32px;padding:14px 14px 14px 10px;gap:6px;
+    border-color:#e3e3e6;
+    box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px -16px rgba(0,0,0,.18);
+  }
+  .box:focus-within{border-color:#c9c9ce;box-shadow:0 1px 2px rgba(0,0,0,.04),0 16px 36px -16px rgba(0,0,0,.22)}
+  .ic{width:36px;height:36px;flex:0 0 36px;border-radius:50%}
+  .think{height:34px;border-radius:999px}
+  #send{width:36px;height:36px;flex:0 0 36px;border-radius:12px}
+  .msg{margin:0 0 26px}
+  .msg.v .who{
+    background:#fff;border:2px solid var(--accent);border-radius:50%;color:transparent;
+    background-image:radial-gradient(circle, var(--accent) 0 3.5px, transparent 4.5px);
+    background-position:center;background-repeat:no-repeat;
+  }
+  .msg.me{justify-content:flex-end}
+  .msg.me .who{display:none}
+  .msg.me .body{
+    flex:0 1 auto;max-width:78%;background:#f0f0f2;color:var(--text);
+    border-radius:22px;padding:10px 16px;
+  }
+  .pop{border-radius:16px}
+  .quick-card{border-radius:16px}
+  @media (max-width:640px){ .msg.me .body{max-width:88%} }
+
+  /* ---------- mini browser ---------- */
+  .mb{display:flex;flex-direction:column;gap:8px}
+  .mb-bar{display:flex;align-items:center;gap:6px}
+  .mb-nav{width:32px;height:32px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--panel);border-radius:50%;cursor:pointer;color:var(--dim)}
+  .mb-nav:hover:not(:disabled){background:#f0f0f2;color:var(--ink)}
+  .mb-nav:disabled{opacity:.35;cursor:default}
+  .mb-nav svg{width:15px;height:15px}
+  .mb-url{flex:1;min-width:0;height:32px;border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:0 12px;font-size:13.5px;color:var(--ink)}
+  .mb-note{font-size:12px;color:var(--dim);background:#f6f6f8;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+  .mb-note button{background:none;border:none;color:var(--accent);cursor:pointer;font-size:12px;padding:0;text-decoration:underline}
+  .mb-view{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;height:calc(100vh - 255px);min-height:300px}
+  .mb-view.tall{height:calc(100vh - 235px);min-height:380px}
+  .mb-frame{width:100%;height:100%;border:0;display:block;background:#fff}
+  .mb-frame[hidden],.mb-home[hidden],.mb-note[hidden]{display:none}
+  .mb-home{padding:10px;overflow:auto;height:100%;box-sizing:border-box}
+  .mb-recent-title{font-size:12px;letter-spacing:.08em;color:var(--dim);margin:2px 0 8px;text-transform:uppercase}
+  .mb-recent-item{display:block;width:100%;text-align:left;padding:8px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:6px;cursor:pointer;font-size:13px;color:var(--ink)}
+  .mb-recent-item:hover{background:#f4f4f6}
+  .mb-recent-item .u{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mb-res{border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:6px;background:var(--panel);cursor:pointer}
+  .mb-res:hover{background:#f4f4f6}
+  .mb-res .t{font-weight:600;font-size:13.5px}
+  .mb-res .s{font-size:12.5px;color:var(--dim);margin-top:2px}
+  .mb-res .l{font-size:11.5px;color:var(--accent);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Vision Images generation (2026-11-24) */
+.genimg{display:block;width:100%;max-width:520px;border-radius:14px;margin-top:8px;background:#eee}
+.genlink{display:inline-block;margin-top:6px;font-size:13px}
+/* Orb welcome stage (2026-11-24, the UI he liked) */
+.orb-stage{position:relative;width:min(420px,90vw);background:radial-gradient(120% 120% at 50% 0%,#15171d 0%,#0a0b0e 62%);border:1px solid #20242e;border-radius:26px;padding:20px 12px 13px;box-shadow:0 22px 55px rgba(8,8,18,.30);text-align:center;overflow:hidden}
+.orb-stage::before{content:"";position:absolute;left:50%;top:44%;width:300px;height:300px;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,150,50,.20) 0%,rgba(255,120,30,.06) 45%,transparent 70%);pointer-events:none}
+#orbCanvas{position:relative;display:block;margin:0 auto;width:min(290px,68vw);height:auto}
+.side-brand .logo{border-radius:50%;background:#0b0c0f;width:26px;height:26px}
+/* Apple-smooth theme glide (2026-11-24) */
+.side{transition:margin-left .22s ease,width .22s ease,background-color .55s ease,border-color .55s ease}
+.main{transition:background-color .55s ease}
+#stage{transition:background-color .55s ease}
+.newchat,.side-nav-item,.icon-btn,.recent{transition:background-color .25s ease,color .25s ease}
+/* Black home (2026-11-24, his picture): the welcome screen is entirely black —
+   giant orb centered, no wordmark, text box at the bottom. Thread state unchanged. */
+#stage:not(.has-thread){background:#050506;justify-content:flex-start;padding:30px 20px 34px}
+#stage:not(.has-thread) .empty{flex:1;gap:0;justify-content:flex-start}
+#stage:not(.has-thread) .orb-stage{background:transparent;border:none;box-shadow:none;width:100%;max-width:none;padding:0;overflow:visible;margin-top:auto}
+#stage:not(.has-thread) .orb-stage::before{width:min(600px,92vw);height:min(600px,92vw);top:50%}
+#stage:not(.has-thread) #orbCanvas{width:min(500px,82vw,54vh)}
+#stage:not(.has-thread) .composer-wrap{margin-top:auto}
+#stage:not(.has-thread) .composer-hint{color:#83878f}
+body:has(#stage:not(.has-thread)) .main{background:#050506}
+body:has(#stage:not(.has-thread)) .side{background:#0a0a0c;border-right-color:#1e1e23}
+body:has(#stage:not(.has-thread)) .side-brand .name{color:#f2f2f4}
+body:has(#stage:not(.has-thread)) .side-brand:hover{background:#16161a}
+body:has(#stage:not(.has-thread)) .icon-btn{color:#a7a7ae}
+body:has(#stage:not(.has-thread)) .icon-btn:hover{background:#16161a;color:#fff}
+body:has(#stage:not(.has-thread)) .newchat{background:#121215;border-color:#26262c;color:#f0f0f2}
+body:has(#stage:not(.has-thread)) .newchat:hover{background:#1a1a1f}
+body:has(#stage:not(.has-thread)) .side-nav-item{color:#dedee2}
+body:has(#stage:not(.has-thread)) .side-nav-item svg{color:#9a9aa2}
+body:has(#stage:not(.has-thread)) .side-nav-item:hover{background:#16161a}
+body:has(#stage:not(.has-thread)) .side-section{color:#6f6f77}
+body:has(#stage:not(.has-thread)) .recent{color:#d5d5da}
+body:has(#stage:not(.has-thread)) .recent:hover{background:#16161a}
+body:has(#stage:not(.has-thread)) .tb{color:#c9c9cf}
+/* Scroll up in a chat and the orb docks to the right (2026-11-24) */
+@keyframes dockIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+#stage.has-thread.orb-docked .empty .orb-stage{display:block;position:fixed;right:18px;bottom:104px;width:78px;height:78px;margin:0;padding:0;background:transparent;border:none;box-shadow:none;overflow:visible;z-index:45;animation:dockIn .3s ease}
+#stage.has-thread.orb-docked .empty .orb-stage::before{width:130px;height:130px;top:50%}
+#stage.has-thread.orb-docked .empty #orbCanvas{width:78px;height:78px}
+@media (max-width:768px){
+  #stage.has-thread.orb-docked .empty .orb-stage{width:58px;height:58px;right:12px;bottom:96px}
+  #stage.has-thread.orb-docked .empty #orbCanvas{width:58px;height:58px}
+}
+
+/* Build -18 (2026-11-24, his "do both"): the black orb look stays when a
+   chat starts — sidebar, stage and topbar keep the home's black, the
+   thread reads on dark, and the composer pill goes dark to match. The
+   installed app also cold-starts on the black home (manifest start_url). */
+body:has(#stage.has-thread) .main{background:#050506}
+body:has(#stage.has-thread) .side{background:#0a0a0c;border-right-color:#1e1e23}
+body:has(#stage.has-thread) .side-brand .name{color:#f2f2f4}
+body:has(#stage.has-thread) .side-brand:hover{background:#16161a}
+body:has(#stage.has-thread) .icon-btn{color:#a7a7ae}
+body:has(#stage.has-thread) .icon-btn:hover{background:#16161a;color:#fff}
+body:has(#stage.has-thread) .newchat{background:#121215;border-color:#26262c;color:#f0f0f2}
+body:has(#stage.has-thread) .newchat:hover{background:#1a1a1f}
+body:has(#stage.has-thread) .side-nav-item{color:#dedee2}
+body:has(#stage.has-thread) .side-nav-item svg{color:#9a9aa2}
+body:has(#stage.has-thread) .side-nav-item:hover{background:#16161a}
+body:has(#stage.has-thread) .side-section{color:#6f6f77}
+body:has(#stage.has-thread) .recent{color:#d5d5da}
+body:has(#stage.has-thread) .recent:hover{background:#16161a}
+body:has(#stage.has-thread) .tb{color:#c9c9cf}
+body:has(#stage.has-thread) .tb:hover{background:#16161a;border-color:#26262c;color:#f2f2f4}
+#stage.has-thread{background:#050506}
+.stage.has-thread .composer-wrap{background:#050506}
+#stage.has-thread .msg .body{color:#ececf1}
+#stage.has-thread .msg.me .body{background:#232329;color:#f2f2f4}
+#stage.has-thread .msg .src{color:#83878f}
+#stage.has-thread .msg.v .who{background-color:#0b0b0e}
+#stage.has-thread .box{background:#17171b;border-color:#2b2b32;box-shadow:0 1px 2px rgba(0,0,0,.45),0 12px 32px -16px rgba(0,0,0,.75)}
+#stage.has-thread .box:focus-within{border-color:#45454f;box-shadow:0 1px 2px rgba(0,0,0,.45),0 16px 36px -16px rgba(0,0,0,.8)}
+#stage.has-thread #q{color:#f2f2f4}
+#stage.has-thread #q::placeholder{color:#83878f}
+#stage.has-thread .composer-hint{color:#83878f}
+
+/* Build -20 (2026-11-24, his screenshot): the composer matches the
+   extension's on-page box — dark charcoal bar, the orb at the left, the
+   input in its own amber-outlined pill, and a white Send pill. */
+.box{background:#0e0e11;border-color:#26262c;border-radius:34px;padding:8px;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.45),0 14px 34px -16px rgba(0,0,0,.7)}
+.box:focus-within{border-color:#3a3a42;box-shadow:0 1px 2px rgba(0,0,0,.45),0 16px 38px -16px rgba(0,0,0,.75)}
+.box-orb{width:30px;height:30px;border-radius:50%;flex:0 0 30px;margin-left:2px}
+#plus{color:#c9c9cf}
+#plus:hover{background:#1d1d22;color:#fff}
+#q{background:#17171c;border:1.5px solid #c47f24;border-radius:999px;padding:10px 16px;color:#f2f2f4}
+#q::placeholder{color:#8a8a93}
+.think{color:#c9c9cf;background:transparent}
+.think:hover{background:#1d1d22;color:#fff}
+#mic{color:#c9c9cf}
+#mic:hover{background:#1d1d22;color:#fff}
+#send{width:auto;height:auto;flex:0 0 auto;border-radius:999px;background:#fff;color:#111;font-size:14.5px;font-weight:600;padding:10px 20px;border:0;cursor:pointer}
+#send:hover{background:#e8e8ea}
+#stage.has-thread .box{background:#0e0e11;border-color:#26262c}
+#stage.has-thread #q{color:#f2f2f4}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ---------- sidebar ---------- -->
+  <aside class="side" id="side">
+    <div class="side-top">
+      <a class="side-brand" href="./" aria-label="Vision home">
+        <img class="logo" src="orb-icon.png?v=5" alt="" aria-hidden="true">
+        <span class="name">Vision</span>
+      </a>
+      <button class="icon-btn" id="collapseSide" title="Collapse sidebar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+    </div>
+
+    <button class="newchat" id="newChat" title="New chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      New chat
+    </button>
+
+    <nav class="side-nav">
+      <button class="side-nav-item" data-pane="skills" title="Plugins">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        Plugins
+      </button>
+      <button class="side-nav-item" data-pane="images" title="Vision Images">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        Vision Images
+      </button>
+      <button class="side-nav-item" data-pane="code" title="Vision Code">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        Vision Code
+      </button>
+      <button class="side-nav-item" data-pane="setup" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Settings
+      </button>
+    </nav>
+
+    <div class="side-section">Recents</div>
+    <div class="side-recents" id="recents"></div>
+    <div class="side-section arch-head" id="archHead" hidden>Archived <span id="archCount"></span></div>
+    <div class="side-recents-arch" id="archivedBox" hidden></div>
+  </aside>
+
+  <!-- ---------- main ---------- -->
+  <main class="main">
+    <button class="tb" id="openSide" title="Open sidebar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+    </button>
+    <div class="topbar">
+      <button class="tb" id="openSearch" title="Search the web">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="tb" id="openDrawer" title="Terminal, browser & more">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
+      </button>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <div class="orb-stage" id="orbStage">
+          <canvas id="orbCanvas" width="640" height="640" aria-hidden="true"></canvas>
+        </div>
+        <div class="composer-wrap">
+          <form id="composer" autocomplete="off">
+            <div class="box">
+              <img class="box-orb" src="orb-icon.png?v=5" alt="" aria-hidden="true">
+              <button type="button" class="ic" id="plus" title="Commands (/)">+</button>
+              <textarea id="q" rows="1" placeholder="Ask anything"></textarea>
+              <button type="button" class="think" id="thinkToggle" title="Think deeply">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.04-2.94A2.5 2.5 0 0 1 2.5 14.5a2.5 2.5 0 0 1 1.5-4.5 2.5 2.5 0 0 1 2.5-2.5 2.5 2.5 0 0 1 3-2.5z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.04-2.94A2.5 2.5 0 0 0 21.5 14.5a2.5 2.5 0 0 0-1.5-4.5 2.5 2.5 0 0 0-2.5-2.5 2.5 2.5 0 0 0-3-2.5z"/></svg>
+                Think
+              </button>
+              <button type="button" class="ic" id="mic" title="Speak">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+              </button>
+              <button type="submit" id="send" title="Send">Send</button>
+            </div>
+          </form>
+          <p class="composer-hint">Vision can make mistakes. Check important info.</p>
+        </div>
+
+      </div>
+
+      <div id="thread" aria-live="polite"></div>
+    </div>
+  </main>
+
+  <!-- ---------- drawer ---------- -->
+  <aside id="drawer" class="drawer" aria-label="Everything">
+    <div class="dhead">
+      <strong id="dTitle">Search</strong>
+      <div class="grow"></div>
+      <button class="dbtn" id="dMin" title="Collapse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg></button>
+      <button class="dbtn" id="dDup" title="Open in new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5h10"/></svg></button>
+      <button class="dbtn" id="dClose" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+
+    <div id="tabs" role="tablist">
+      <button class="tab" role="tab" data-pane="search" aria-selected="true">Search</button>
+      <button class="tab" role="tab" data-pane="brain" aria-selected="false">Library</button>
+      <button class="tab" role="tab" data-pane="skills" aria-selected="false">Plugins</button>
+      <button class="tab" role="tab" data-pane="memory" aria-selected="false">Memory</button>
+      <button class="tab" role="tab" data-pane="honcho" aria-selected="false">Honcho</button>
+      <button class="tab" role="tab" data-pane="scheduled" aria-selected="false">Scheduled</button>
+      <button class="tab" role="tab" data-pane="images" aria-selected="false">Images</button>
+      <button class="tab" role="tab" data-pane="code" aria-selected="false">Vision Code</button>
+      <button class="tab" role="tab" data-pane="projects" aria-selected="false">Projects</button>
+      <button class="tab" role="tab" data-pane="setup" aria-selected="false">Settings</button>
+      <button class="tab" role="tab" data-pane="browser" aria-selected="false">Browser</button>
+      <button class="tab" role="tab" data-pane="terminal" aria-selected="false">Terminal</button>
+    </div>
+
+    <section class="pane on" id="pane-search">
+      <h4>Web search</h4>
+      <div class="field">
+        <input id="gq" placeholder="Search the web…">
+        <button class="btn" id="wsbtn">Search</button>
+      </div>
+      <div class="field">
+        <button class="btn ghost" id="gbtn" style="flex:1">Google (new tab)</button>
+        <button class="btn ghost" id="wkbtn" style="flex:1">Wikipedia</button>
+      </div>
+      <div id="webres"></div>
+      <p class="hint" id="whint">Results are fetched by this site and shown right here. Add your own Google key in Setup for real Google results; otherwise DuckDuckGo/Bing are used. The Google button always opens a real Google search in a new tab.</p>
+    </section>
+
+    <section class="pane" id="pane-brain">
+      <h4>Library</h4>
+      <div class="kv"><span>Shards</span><span id="bShards">—</span></div>
+      <div class="field" style="margin-top:10px"><button class="btn ghost" id="breload" style="flex:1">Reload brain</button></div>
+      <div class="field" style="margin-top:12px">
+        <input id="bq" placeholder="Search the brain…">
+        <button class="btn" id="bbtn">Find</button>
+      </div>
+      <div id="brainres"></div>
+    </section>
+
+    <section class="pane" id="pane-skills">
+      <div class="pl-head">
+        <p class="pl-sub">Connect plugins to let Vision work across your tools</p>
+        <input id="plq" class="pl-search" placeholder="Search plugins">
+      </div>
+      <h5 class="pl-sec">Installed</h5>
+      <div id="skilllist"></div>
+      <h5 class="pl-sec">Popular</h5>
+      <p class="hint" id="plnote">Tap + on a plugin to see its status. The Installed list above is what Vision already knows how to do.</p>
+      <div class="pl-grid" id="plgrid">
+        <div class="pl-card" data-name="gmail read and draft gmail email">
+          <div class="pl-ic" style="background:#ea4335">G</div>
+          <div class="pl-meta"><b>Gmail</b><span>Read and draft Gmail</span></div>
+          <button class="pl-add" data-note="Gmail is first on Vision's build list: read + drafts only, and nothing ever sends without your approval. It is not connected yet — the pipe gets built on VISION-1, run by Vision itself.">+</button>
+        </div>
+        <div class="pl-card" data-name="google drive docs sheets slides">
+          <div class="pl-ic" style="background:#34a853">D</div>
+          <div class="pl-meta"><b>Google Drive</b><span>Drive, Docs, Sheets or Slides</span></div>
+          <button class="pl-add" data-note="Google Drive is not connected yet. It comes after Gmail and Calendar in Vision's integration line.">+</button>
+        </div>
+        <div class="pl-card" data-name="github skills repos code">
+          <div class="pl-ic" style="background:#24292f">G</div>
+          <div class="pl-meta"><b>GitHub</b><span>Install skills and browse repos</span></div>
+          <button class="pl-add" data-goto="code">+</button>
+        </div>
+        <div class="pl-card" data-name="telegram message bot">
+          <div class="pl-ic" style="background:#229ed9">T</div>
+          <div class="pl-meta"><b>Telegram</b><span>Message through Vision's own bot</span></div>
+          <button class="pl-add" data-note="Vision's Telegram line lives in vision.py on your Chromebook and sends entirely by itself. Finish the 2-minute BotFather setup there (telegram setup, then telegram link) and this turns on.">+</button>
+        </div>
+        <div class="pl-card" data-name="google calendar plan day karen">
+          <div class="pl-ic" style="background:#4285f4">C</div>
+          <div class="pl-meta"><b>Google Calendar</b><span>Plan the day with KAREN</span></div>
+          <button class="pl-add" data-note="Calendar is second in Vision's integration line, right after Gmail. Not connected yet.">+</button>
+        </div>
+        <div class="pl-card" data-name="images wikimedia edith pictures">
+          <div class="pl-ic" style="background:#7b61ff">I</div>
+          <div class="pl-meta"><b>Images</b><span>Free pictures from Wikimedia Commons</span></div>
+          <button class="pl-add" data-goto="images">+</button>
+        </div>
+        <div class="pl-card" data-name="web browser search u">
+          <div class="pl-ic" style="background:#f29900">W</div>
+          <div class="pl-meta"><b>Web Browser</b><span>Search the web from Vision</span></div>
+          <button class="pl-add" data-goto="browser">+</button>
+        </div>
+        <div class="pl-card" data-name="voice call talk speak">
+          <div class="pl-ic" style="background:#00897b">V</div>
+          <div class="pl-meta"><b>Voice Call</b><span>Talk to Vision out loud</span></div>
+          <button class="pl-add" data-note="Voice call is already on: open the + menu in the chat and choose Call Vision, or type call.">+</button>
+        </div>
+      </div>
+    </section>
+    <section class="pane" id="pane-memory">
+      <h4>Supermemory</h4>
+      <div class="field">
+        <input id="mq" placeholder="Search memories…">
+        <button class="btn" id="mbtn">Find</button>
+      </div>
+      <div id="memres"></div>
+      <p class="hint" id="mstatus">Search above.</p>
+      <p class="hint">Read-only — saving is off on the public site.</p>
+    </section>
+    <section class="pane" id="pane-honcho">
+      <h4>Honcho</h4>
+      <div class="field">
+        <input id="hq" placeholder="Search Honcho…">
+        <button class="btn" id="hbtn">Find</button>
+      </div>
+      <div id="honres"></div>
+      <p class="hint" id="hstatus">Search above.</p>
+      <p class="hint">Read-only — saving is off on the public site.</p>
+    </section>
+
+    <section class="pane" id="pane-setup">
+      <h4>Engine</h4>
+      <div class="kv"><span>Model proxy</span><span id="epstate">checking…</span></div>
+      <div class="field" style="margin-top:12px">
+        <button class="btn ghost" id="epping" style="flex:1">Re-check engine</button>
+      </div>
+      <p class="hint">The model endpoint and its key live on the server in <code>vision-config.php</code> — never in this page, because a public page cannot keep a secret. Refresh this check after the tunnel address changes.</p>
+      <h4 style="margin-top:18px">Google search (optional)</h4>
+      <p class="hint">Paste your own free Google Custom Search key + CX to get real Google results inside this panel (100 queries/day free). Without these, web search uses DuckDuckGo/Bing, which still work.</p>
+      <div class="field"><input id="gkey" placeholder="API key (AIza…)" type="password"></div>
+      <div class="field"><input id="gcx" placeholder="Search engine ID (cx)"></div>
+      <div class="field">
+        <button class="btn ghost" id="gsave" style="flex:1">Save</button>
+        <button class="btn ghost" id="gtest" style="flex:1">Test</button>
+      </div>
+      <p class="hint" id="gstatus">Not connected.</p>
+
+      <h4 style="margin-top:18px">Supermemory</h4>
+      <p class="hint">Persistent memory for Vision, powered by Supermemory. The API key lives server-side in vision-config.php (never in the browser).</p>
+      <p class="hint" id="smstatus">Checking…</p>
+
+      <h4 style="margin-top:18px">Honcho</h4>
+      <p class="hint">Persistent memory via Honcho. The API key lives server-side in vision-config.php.</p>
+      <p class="hint" id="hconnstatus">Checking…</p>
+
+      <h4 style="margin-top:18px">Answer mode</h4>
+      <div class="field">
+        <button class="btn ghost" id="modeBrain" style="flex:1">Brain only</button>
+        <button class="btn ghost" id="modeAuto" style="flex:1">Brain + model</button>
+      </div>
+      <p class="hint" id="modeNote">Brain + model: the brain grounds the answer, the model writes it and can go beyond the brain.</p>
+    </section>
+
+    <section class="pane" id="pane-scheduled">
+      <h4>Scheduled</h4>
+      <p class="owner">Run by <b>FRIDAY</b> — training &amp; digest, on VISION-1.</p>
+      <div class="kv"><span>Daily training</span><span>07:30 · FRIDAY</span></div>
+      <div class="kv"><span>Morning digest</span><span>08:00 · FRIDAY</span></div>
+      <div class="kv"><span>Heartbeat</span><span>hourly · JOCASTA</span></div>
+      <p class="hint">These routines run on VISION-1, Vision's own computer: the training and digest wake on its GitHub home, and the heartbeat runs on its always-on nodes. This website also learns the day's featured topics on your first visit each day.</p>
+    </section>
+
+    <section class="pane" id="pane-images">
+      <h4>Vision Images</h4>
+      <p class="owner">With <b>EDITH</b> — research specialist. She finds the pictures — and now Vision paints new ones too.</p>
+      <div class="field">
+        <input id="ciq" placeholder="Describe an image — Vision paints it…">
+        <button class="btn" id="cibtn">Create</button>
+      </div>
+      <div id="cires"></div>
+      <h4 style="margin-top:20px">Find photos</h4>
+      <div class="field">
+        <input id="iq" placeholder="Search images…">
+        <button class="btn" id="ibtn">Search</button>
+      </div>
+      <div id="imgres"></div>
+      <p class="hint">Create paints a brand-new image from your words (free, no key). Find photos searches Wikimedia Commons. You can also type <b>image …</b> in the main chat.</p>
+    </section>
+
+    <section class="pane" id="pane-code">
+      <h4>Vision Code</h4>
+      <p class="owner">With <b>JARVIS</b> — coding specialist. Ask for code, an explanation, or a debug.</p>
+      <div class="vchips">
+        <button class="vchip" data-vc="Write a Python function that ">Write a function</button>
+        <button class="vchip" data-vc="Explain this code: ">Explain code</button>
+        <button class="vchip" data-vc="Debug this code: ">Debug code</button>
+        <button class="vchip" data-vc="Teach me Python: ">Teach me Python</button>
+      </div>
+      <div class="cthread" id="vcThread"></div>
+      <div class="field">
+        <input id="vcq" placeholder="Ask JARVIS about code…">
+        <button class="btn" id="vcgo">Ask</button>
+      </div>
+      <h4 style="margin-top:20px">Downloads &amp; source</h4>
+      <div class="kv"><span>Vision's program (vision.py)</span><a href="vision.py" download>Download</a></div>
+      <div class="kv"><span>The brain in one file (facts.json)</span><a href="facts.json" download>Download</a></div>
+      <div class="kv"><span>Phone setup (Termux)</span><a href="phone-home/setup.sh">setup.sh</a></div>
+      <div class="kv"><span>zero-jarvis on GitHub</span><a href="https://github.com/jaswanth07140/zero-jarvis" target="_blank" rel="noopener">Open</a></div>
+      <div class="kv"><span>zero-ai on GitHub</span><a href="https://github.com/jaswanth07140/zero-ai" target="_blank" rel="noopener">Open</a></div>
+      <p class="hint">Vision is plain Python with no dependencies — the same program runs behind this site, on GitHub's computers, and on a Chromebook.</p>
+    </section>
+
+    <section class="pane" id="pane-gate">
+      <div style="text-align:center;padding:46px 16px 30px">
+        <img src="orb-icon.png?v=5" alt="" style="width:64px;height:64px;border-radius:50%">
+        <h4 id="gateName" style="margin-top:14px">Vision Code</h4>
+        <p style="font-size:17px;font-weight:600;margin-top:8px">Not released yet</p>
+        <p class="hint" style="max-width:340px;margin:8px auto 0">This part of Vision is still being built. It will open here when it's ready.</p>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-projects">
+      <h4>Projects</h4>
+      <p class="owner">Vision's desk — every site in the family.</p>
+      <div class="kv"><span>Vision</span><a href="https://vision.page.gd" target="_blank" rel="noopener">vision.page.gd</a></div>
+      <div class="kv"><span>VisionX — the training home</span><a href="https://visionx.page.gd" target="_blank" rel="noopener">visionx.page.gd</a></div>
+      <div class="kv"><span>Zero AI</span><a href="https://zero.page.gd" target="_blank" rel="noopener">zero.page.gd</a></div>
+      <div class="kv"><span>StudyPlus</span><a href="https://studyplus.page.gd" target="_blank" rel="noopener">studyplus.page.gd</a></div>
+      <div class="kv"><span>OpenJarvis — the earlier build</span><a href="https://openjarvis.page.gd" target="_blank" rel="noopener">openjarvis.page.gd</a></div>
+      <div id="projectChats"></div>
+    </section>
+
+    <section class="pane" id="pane-chats">
+      <div id="chatList">
+        <h4>Chats</h4>
+        <p class="owner">Talk to the crew one-to-one, or open the group conversation.</p>
+        <div class="res agent" data-agent="group"><b>Group conversation</b><p>Everyone — JARVIS routes your message, the right specialist answers.</p></div>
+        <div class="res agent" data-agent="vision"><b>Vision</b><p>CEO — the general mind; answers from the brain.</p></div>
+        <div class="res agent" data-agent="jarvis"><b>JARVIS</b><p>Coordinator &amp; coding specialist — runs Vision Code.</p></div>
+        <div class="res agent" data-agent="edith"><b>EDITH</b><p>Research &amp; images — finds facts and pictures.</p></div>
+        <div class="res agent" data-agent="friday"><b>FRIDAY</b><p>Training — teaches the brain new facts every day.</p></div>
+        <div class="res agent" data-agent="dume"><b>DUM-E</b><p>Workshop — builds, installs, updates and fixes.</p></div>
+        <div class="res agent" data-agent="u"><b>U</b><p>Fetch &amp; watch — brings things back and keeps an eye out.</p></div>
+        <div class="res agent" data-agent="ultron"><b>ULTRON</b><p>Security — screens tricks, scams and poisoned facts.</p></div>
+        <div class="res agent" data-agent="pepper"><b>PEPPER</b><p>Everyday help — drafts, lists and little tasks.</p></div>
+        <div class="res agent" data-agent="karen"><b>KAREN</b><p>Planning — turns your day into a plan.</p></div>
+        <div class="res agent" data-agent="jocasta"><b>JOCASTA</b><p>Records — organizes, remembers and summarizes.</p></div>
+      </div>
+      <div id="chatRoom" hidden>
+        <div class="field" style="align-items:center">
+          <button class="btn ghost" id="chatBack">← All chats</button>
+          <b id="chatTitle" style="font-size:15px"></b>
+        </div>
+        <div class="cthread" id="chatThread"></div>
+        <div class="field">
+          <input id="chatQ" placeholder="Message…">
+          <button class="btn" id="chatGo">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-browser">
+      <h4>Browser</h4>
+      <p class="owner">With <b>U</b> — fetch &amp; watch. Vision's window on the web.</p>
+      <div class="mb" data-mb>
+        <div class="mb-bar">
+          <button class="mb-nav" data-mb-back title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button class="mb-nav" data-mb-fwd title="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="mb-nav" data-mb-reload title="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+          <input class="mb-url" placeholder="Search or enter address" autocomplete="off">
+          <button class="mb-nav" data-mb-ext title="Open in new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></button>
+        </div>
+        <div class="mb-note" data-mb-note hidden>Blank page? Some sites block being framed inside another page. <button type="button" data-mb-ext2>Open it in a new tab</button> instead.</div>
+        <div class="mb-view tall">
+          <div class="mb-home" data-mb-home></div>
+          <iframe class="mb-frame" data-mb-frame hidden title="Browser view" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <p class="hint">Addresses open right here; words search (Google with your Settings key, otherwise DuckDuckGo/Bing). Pages you open are kept under Recent.</p>
+      </div>
+    </section>
+
+    <section class="pane" id="pane-terminal">
+      <h4>Terminal</h4>
+      <p class="owner">With <b>DUM-E</b> — the workshop console. Type <b>help</b> for commands.</p>
+      <div class="term" id="termBox">
+        <div class="term-out" id="termOut">Vision terminal — type help to see what I can run here.</div>
+        <div class="term-line"><span>vision$</span><input id="termIn" placeholder="type a command…" autocomplete="off"></div>
+      </div>
+      <p class="hint">This console runs Vision's page commands. Real shell commands live in vision.py on the Chromebook and VISION-1 — DUM-E runs them there, screened by ULTRON.</p>
+    </section>
+  </aside>
+
+  <!-- ---------- right tools panel (OpenCode-style) ---------- -->
+  <aside id="rpanel" class="rpanel" aria-label="Tools panel">
+    <div class="dhead">
+      <strong>Tools</strong>
+      <div class="grow"></div>
+      <button class="dbtn" id="rpClose" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="rtabs">
+      <button class="rtab" data-rp="rhome" aria-selected="true">Home</button>
+      <button class="rtab" data-rp="rterm" aria-selected="false">Terminal</button>
+      <button class="rtab" data-rp="rweb" aria-selected="false">Browser</button>
+      <button class="rtab" data-rp="rmore" aria-selected="false">More</button>
+    </div>
+    <section class="rpane on" id="rpane-rhome">
+      <button class="rrow" id="rrBrowser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3Z"/></svg><span>Browser</span><span class="grow"></span><span class="kbd">CTRL</span><span class="kbd">ALT</span><span class="kbd">B</span></button>
+      <button class="rrow" id="rrTerminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></svg><span>Terminal</span><span class="grow"></span><span class="kbd">CTRL</span><span class="kbd">ALT</span><span class="kbd">T</span></button>
+      <button class="rrow" id="rrPages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><span>Open page</span><span class="grow"></span><span class="kbd">CTRL</span><span class="kbd">ALT</span><span class="kbd">P</span></button>
+      <p class="hint">Like OpenCode's right side — the shortcuts work anywhere on this site. Open page lists every page.</p>
+    </section>
+    <section class="rpane" id="rpane-rterm">
+      <div class="term" id="rpTermBox">
+        <div class="term-out" id="rpTermOut">Vision terminal — type help to see the commands.</div>
+        <div class="term-line"><span>vision$</span><input id="rpTermIn" placeholder="type a command…" autocomplete="off"></div>
+      </div>
+      <p class="hint">DUM-E's console — the same commands as the Terminal page, docked on the right like OpenCode.</p>
+    </section>
+    <section class="rpane" id="rpane-rweb">
+      <div class="mb" data-mb>
+        <div class="mb-bar">
+          <button class="mb-nav" data-mb-back title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button class="mb-nav" data-mb-fwd title="Forward"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="mb-nav" data-mb-reload title="Reload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+          <input class="mb-url" placeholder="Search or enter address" autocomplete="off">
+          <button class="mb-nav" data-mb-ext title="Open in new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg></button>
+        </div>
+        <div class="mb-note" data-mb-note hidden>Blank page? Some sites block being framed inside another page. <button type="button" data-mb-ext2>Open it in a new tab</button> instead.</div>
+        <div class="mb-view">
+          <div class="mb-home" data-mb-home></div>
+          <iframe class="mb-frame" data-mb-frame hidden title="Browser view" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
+        </div>
+        <p class="hint">U's browser — addresses open right here; words search (Google with your Settings key, otherwise DuckDuckGo/Bing).</p>
+      </div>
+    </section>
+    <section class="rpane" id="rpane-rmore">
+      <button class="pi" data-goto="skills"><span class="pt">Plugins</span></button>
+      <button class="pi" data-goto="setup"><span class="pt">Settings</span></button>
+      <button class="pi" data-goto="brain"><span class="pt">Library</span></button>
+      <button class="pi" data-goto="scheduled"><span class="pt">Scheduled</span></button>
+      <button class="pi" data-goto="images"><span class="pt">Images</span><span class="ph">EDITH</span></button>
+      <button class="pi" data-goto="code"><span class="pt">Vision Code</span><span class="ph">JARVIS</span></button>
+      <button class="pi" data-goto="projects"><span class="pt">Projects</span></button>
+      <button class="pi" data-goto="browser"><span class="pt">Browser page</span><span class="ph">U</span></button>
+      <button class="pi" data-goto="terminal"><span class="pt">Terminal page</span><span class="ph">DUM-E</span></button>
+      <p class="hint">Every page, one tap away. These open as full pages beside the sidebar.</p>
+    </section>
+  </aside>
+
+  <div id="recentMenu" class="rmenu" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+</div>
+
+<div id="callUI">
+  <img class="callCore" src="orb-icon.png?v=5" alt="" aria-hidden="true">
+  <p id="callStatus">Connecting…</p>
+  <p id="callHeard"></p>
+  <button id="endCall" type="button">📵 End call</button>
+  <p class="callHint">Hands-free: Vision listens, answers out loud, then listens again. Say “end call” or tap End call to hang up. Works best in Chrome.</p>
+</div>
+
+<div id="wakeChip">👂 Listening for “Vision”…</div>
+<div id="wakeUI">
+  <div class="wakeLogoWrap"><span class="wakeRing"></span><span class="wakeRing r2"></span>
+    <img class="wakeLogo" src="orb-icon.png?v=5" alt="" aria-hidden="true">
+  </div>
+  <p id="wakeStatus">Listening…</p>
+  <p id="wakeHeard"></p>
+  <p class="callHint">Vision heard its name — just talk. Tap anywhere to dismiss.</p>
+</div>
+
+<script>
+/* ============================================================
+   Vision — client
+   Brain: 11 JSON shards, keyword retrieval (offline, no API).
+   Model: optional, via /api.php proxy -> OpenAI-compatible endpoint.
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('vision.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('vision.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let BRAIN = [];
+let shardsLoaded = 0;
+const PARTS = 11;
+
+/* ---------- load the brain ----------
+   Free hosting drops bursts of large requests, so shards load through a small
+   queue, one shard first for an instant usable page, with backoff and retry. */
+const LOADED = new Set();
+
+function getJSON(url, ms) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  return fetch(url, { signal: ac.signal })
+    .then(r => (r.ok ? r.json() : null))
+    .finally(() => clearTimeout(timer));
+}
+
+/* ---------- shard cache (IndexedDB) ----------
+   Repeat visits read the shards from disk instead of re-downloading ~17 MB,
+   so the page opens instantly. BRAIN_V must match the ?v= token in the shard
+   URLs — bump both together whenever a new brain is uploaded. Any cache
+   failure is a silent miss and the network path runs as before. */
+const BRAIN_V = 4;
+let FORCE_NET = false;
+let _idb = null;
+function idbOpen() {
+  if (_idb) return _idb;
+  _idb = new Promise(res => {
+    try {
+      const rq = indexedDB.open('vision-brain', 1);
+      rq.onupgradeneeded = () => { try { rq.result.createObjectStore('shards'); } catch (e) {} };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return _idb;
+}
+async function idbGet(i) {
+  const db = await idbOpen(); if (!db) return null;
+  return new Promise(res => {
+    try {
+      const rq = db.transaction('shards').objectStore('shards').get(BRAIN_V + ':' + i);
+      rq.onsuccess = () => res(Array.isArray(rq.result) ? rq.result : null);
+      rq.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function idbPut(i, data) {
+  idbOpen().then(db => {
+    if (!db) return;
+    try { db.transaction('shards', 'readwrite').objectStore('shards').put(data, BRAIN_V + ':' + i); } catch (e) {}
+  });
+}
+
+/* no timer-based pacing: background tabs throttle setTimeout to minutes */
+async function ensureShard(i, tries = 4) {
+  if (LOADED.has(i)) return true;
+  if (!FORCE_NET) {
+    const cached = await idbGet(i);
+    if (cached && cached.length) {
+      LOADED.add(i);
+      BRAIN = BRAIN.concat(cached);
+      shardsLoaded = LOADED.size;
+      paintProgress(); paintStatus();
+      return true;
+    }
+  }
+  const url = 'brain-p' + i + '.json?v=4';
+  for (let a = 0; a < tries; a++) {
+    try {
+      const j = await getJSON(url, 8000);
+      if (Array.isArray(j) && j.length) {
+        LOADED.add(i);
+        BRAIN = BRAIN.concat(j);
+        shardsLoaded = LOADED.size;
+        idbPut(i, j);
+        paintProgress(); paintStatus();
+        return true;
+      }
+    } catch (e) {}
+  }
+  return false;
+}
+
+const brainReady = (async () => {
+  /* one at a time — free hosting throttles parallel downloads of these shards */
+  for (let i = 1; i <= PARTS; i++) {
+    await ensureShard(i);
+    if (i === 1) paintStatus();               // usable after the first slice
+  }
+  if (!BRAIN.length) {
+    try { const j = await getJSON('brain-web.json?v=4', 60000); if (Array.isArray(j)) BRAIN = j; } catch (e) {}
+  }
+  paintStatus();
+  const total = document.getElementById('bTotal'); if (total) total.textContent = BRAIN.length.toLocaleString();
+  const sh = document.getElementById('bShards'); if (sh) sh.textContent = LOADED.size + ' / ' + PARTS;
+  const st = document.getElementById('sTotal'); if (st) st.textContent = BRAIN.length.toLocaleString();
+})();
+
+function paintProgress() {
+  const el = document.getElementById('status');
+  if (!el) return;
+  if (LOADED.size && LOADED.size < PARTS) el.textContent = 'Brain · loading ' + LOADED.size + '/' + PARTS;
+}
+
+function paintStatus() {
+  const live = (typeof MODEL_OK !== 'undefined') && MODEL_OK;
+  const left = PARTS - LOADED.size;
+  const tail = !BRAIN.length ? 'loading brain…'
+             : left > 0 ? 'loading ' + LOADED.size + '/' + PARTS
+             : (live ? 'model ready' : 'offline');
+  const el = document.getElementById('status');
+  if (el) el.textContent = 'Brain · ' + tail;
+  const chip = document.getElementById('brainChipLabel');
+  if (chip) chip.textContent = 'Vision Brain';
+  const ml = document.getElementById('modelLabel');
+  if (ml) ml.textContent = live ? 'Brain + Auto' : 'Vision Brain';
+  const ls = document.getElementById('loadStatus');
+  if (ls) {
+    if (!BRAIN.length) ls.textContent = 'Loading brain…';
+    else if (left > 0) ls.textContent = 'Loading brain… ' + LOADED.size + '/' + PARTS;
+    else { ls.textContent = 'Brain loaded' + (live ? ' · model ready' : ''); ls.classList.add('done'); }
+  }
+}
+
+async function reloadBrain() {
+  LOADED.clear(); BRAIN = []; shardsLoaded = 0;
+  const el = document.getElementById('status'); if (el) el.textContent = 'reloading brain…';
+  FORCE_NET = true;
+  for (let i = 1; i <= PARTS; i++) await ensureShard(i, 3);
+  FORCE_NET = false;
+  paintStatus();
+  const total = document.getElementById('bTotal'); if (total) total.textContent = BRAIN.length.toLocaleString();
+  const sh = document.getElementById('bShards'); if (sh) sh.textContent = LOADED.size + ' / ' + PARTS;
+}
+
+/* ---------- retrieval ---------- */
+const STOP = new Set(('a an the of for to in on at is are was were be been being what who whom which why how ' +
+  'when where do does did can could should would will shall may might must i you he she it we they me my your ' +
+  'and or but if then than that this these those with without from by as about into over under again').split(' '));
+
+function toks(s) {
+  return (s || '').toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ').split(/\s+/)
+    .filter(w => w.length > 2 && !STOP.has(w)).slice(0, 12);
+}
+
+function searchBrain(query, k = 3) {
+  const qs = toks(query);
+  if (!qs.length) return [];
+  const out = [];
+  for (let i = 0; i < BRAIN.length; i++) {
+    const f = BRAIN[i];
+    const text = f.text || '';
+    if (!text) continue;
+    const low = text.toLowerCase();
+    let score = 0, hit = 0;
+    for (const t of qs) {
+      const idx = low.indexOf(t);
+      if (idx >= 0) { hit++; score += 1 + (t.length > 6 ? .4 : 0); }
+    }
+    if (!hit) continue;
+    const topic = (f.topic || '').toLowerCase();
+    for (const t of qs) if (topic.includes(t)) score += 1.6;
+    score = score / Math.sqrt(1 + text.length / 220);
+    score *= (0.5 + 0.5 * hit / qs.length);
+    out.push({ score, f });
+  }
+  out.sort((a, b) => b.score - a.score);
+  return out.slice(0, k).map(x => x.f);
+}
+
+/* Build 2026-11-30-29 — Meta-style auto-titles for Recents: a new chat is
+   labelled instantly by a local heuristic (leading filler stripped, Title
+   Case, ~5 words), then quietly upgraded by the engine through the same
+   api.php path as answers — only while the item is still auto-titled,
+   never over a manual rename, never on a locked chat. Existing stored
+   recents are left exactly as they are. */
+/* Build 2026-11-29-28 — repaired brain (the 400-char truncations completed
+   from their Wikipedia leads), BRAIN_V bumped 3 -> 4 with the shard ?v=
+   tokens. Live questions are now web-first in answer() and crewAnswer()
+   (results fetched before the model runs, never gated), crew-path brain
+   facts go through the relevance gate like the main chat, and the
+   mini-browser iframes are sandboxed (no top navigation). */
+/* Build 2026-11-29-27 — brain refresh: 3 facts added (octopus hearts,
+   diamond hardness, bicycle balance). BRAIN_V bumped 2 -> 3 (and the shard
+   ?v= tokens with it) so returning visitors fetch the new shards instead
+   of reading the old brain from the IndexedDB cache. */
+/* Build 2026-11-29-25 — relevance gate. searchBrain() above qualifies a fact
+   on ANY single substring hit, so weak keyword neighbours (bicycle *brake*
+   facts for a balance question, snake facts for a Python question) used to
+   reach the model prompt and the raw-fact fallback and hijack the answer.
+   This gate is a separate filter layered on top — searchBrain's scoring and
+   ordering are unchanged. A fact passes when it is genuinely about the
+   question, judged by signals searchBrain does not use:
+   - topic match: every content word of the fact's topic is in the question, or
+   - coverage: the fact's topic+text whole-word-cover (word boundaries, never
+     substrings) more than half of the question's content tokens.
+   The thresholds are deliberately conservative — recall first. */
+function normWord(w) { return w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w; }
+
+function wordSetOf(s) {
+  const out = new Set();
+  const m = (s || '').toLowerCase().match(/[a-z0-9]+/g);
+  if (m) for (const w of m) out.add(normWord(w));
+  return out;
+}
+
+function factRelevant(question, f) {
+  if (!f) return false;
+  const qs = toks(question);
+  if (!qs.length) return false;
+  const fwords = wordSetOf((f.topic || '') + ' ' + (f.text || ''));
+  if (!fwords.size) return false;
+  const qwords = new Set();
+  for (const t of qs) for (const p of t.match(/[a-z0-9]+/g) || []) qwords.add(normWord(p));
+  const twords = [...wordSetOf(f.topic || '')].filter(w => w.length > 2 && !STOP.has(w));
+  if (twords.length && twords.every(w => qwords.has(w))) return true;
+  let covered = 0;
+  for (const t of qs) {
+    const parts = t.match(/[a-z0-9]+/g) || [];
+    if (parts.length && parts.every(p => fwords.has(normWord(p)))) covered++;
+  }
+  return covered / qs.length > 0.5;
+}
+
+function gateFacts(question, facts) {
+  return (facts || []).filter(f => factRelevant(question, f));
+}
+
+/* Live questions (weather, news, scores, "right now") can never be answered
+   by a static fact brain — it only returns junk keyword neighbours. They
+   skip the brain entirely and go to the web search path instead. */
+const LIVE_Q = /\b(right now|today|tonight|last night|yesterday|tomorrow|currently|latest|breaking|news|weather|forecast)\b/i;
+
+/* ---------- model ---------- */
+let MODEL_OK = false;
+const MODE = () => store.get('mode', 'auto');
+
+async function pingEngine() {
+  const label = $('#epstate');
+  if (label) label.textContent = 'checking…';
+  let ok = false, note = 'proxy unreachable';
+  for (let a = 0; a < 3 && !ok; a++) {
+    try {
+      const ac = new AbortController();
+      const tm = setTimeout(() => ac.abort(), 12000);
+      const r = await fetch('api.php?ping=1', { cache: 'no-store', signal: ac.signal, headers: { 'X-Vision-Client': 'vision-1' } });
+      clearTimeout(tm);
+      const j = await r.json();
+      ok = !!j.ok;
+      note = ok ? 'connected' : (j.message || 'not configured');
+    } catch (e) { note = 'proxy unreachable'; }
+  }
+  MODEL_OK = ok;
+  if (label) label.textContent = note;
+  paintStatus();
+}
+window.__modelOk = () => MODEL_OK;
+
+const PERSONA =
+  'You are Vision, the assistant on vision.page.gd, a personal site. ' +
+  'Answer in the exact form the user asked for \u2014 haiku, list, code, one sentence, table \u2014 with no preamble or filler. ' +
+  'A block of "Brain facts" may follow: it is background context only. Use a fact only when it directly answers the question, ' +
+  'ignore the rest, and never print bracketed numbers or mention "fact [1]". ' +
+  'If the facts are irrelevant, answer from your own knowledge. Be concise, concrete and honest; never invent sources.';
+
+/* Temperature by question type (2026-11-29): code wants precision, creative
+   writing wants range, plain questions sit in between. CREATIVE is defined
+   below askModel but only read when a question is actually asked. */
+const CODE_Q = /```|\b(function|code|python|javascript|bug|error|script)\b/i;
+function tempFor(question) {
+  if (CODE_Q.test(question)) return 0.2;
+  if (CREATIVE.test(question)) return 0.8;
+  return 0.35;
+}
+
+async function askModel(question, facts) {
+  if (!MODEL_OK) return null;
+  const ctx = facts.length
+    ? facts.map((f, i) => `[${i + 1}] ${f.topic}: ${f.text} (source: ${f.source || 'brain'})`).join('\n')
+    : '(no brain facts matched)';
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 90000);
+  try {
+    const r = await fetch('api.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Vision-Client': 'vision-1' },
+      body: JSON.stringify({
+        model: 'auto',
+        messages: [
+          { role: 'system', content: PERSONA + styleSuffix() + '\n\nBrain facts:\n' + ctx },
+          { role: 'user', content: question }
+        ],
+        temperature: tempFor(question)
+      }),
+      signal: ac.signal
+    });
+    if (!r.ok) { MODEL_OK = false; return null; }
+    const j = await r.json();
+    const txt = j?.choices?.[0]?.message?.content;
+    if (txt) window.__modelProven = true;   // the engine really answered — not just pinged
+    return txt ? txt.trim() : null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+
+/* ---------- popup menu ---------- */
+const pop = document.createElement('div');
+pop.className = 'pop';
+pop.hidden = true;
+document.body.appendChild(pop);
+let popItems = [], popIndex = 0, popOnPick = null;
+
+const popVisible = () => !pop.hidden;
+function closePop() { pop.hidden = true; popItems = []; popOnPick = null; }
+
+function highlight(i) {
+  const nodes = pop.querySelectorAll('.pi');
+  if (!nodes.length) return;
+  popIndex = (i + nodes.length) % nodes.length;
+  nodes.forEach((n, k) => n.classList.toggle('on', k === popIndex));
+  nodes[popIndex].scrollIntoView({ block: 'nearest' });
+}
+
+function pick(i) {
+  const it = popItems[i === undefined ? popIndex : i];
+  const fn = popOnPick;
+  if (!it) return;
+  closePop();
+  if (fn) fn(it);
+}
+
+function openPop(items, onPick) {
+  popItems = items; popOnPick = onPick; popIndex = 0;
+  pop.innerHTML = '';
+  items.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pi';
+    const t = document.createElement('span'); t.className = 'pt'; t.textContent = it.label;
+    b.appendChild(t);
+    if (it.hint) { const h = document.createElement('span'); h.className = 'ph'; h.textContent = it.hint; b.appendChild(h); }
+    b.addEventListener('mousedown', ev => { ev.preventDefault(); pick(i); });
+    pop.appendChild(b);
+  });
+  const r = $('#composer').getBoundingClientRect();
+  pop.style.left = Math.round(r.left + 10) + 'px';
+  pop.style.width = Math.round(Math.min(r.width - 20, 460)) + 'px';
+  pop.style.bottom = Math.round(window.innerHeight - r.top + 10) + 'px';
+  pop.style.top = 'auto';
+  pop.hidden = items.length === 0;
+  // short thread = composer sits high on the page; flip the pop below it
+  // instead of opening up off the top of the screen
+  if (pop.offsetHeight > r.top - 18) {
+    pop.style.bottom = 'auto';
+    pop.style.top = Math.round(r.bottom + 10) + 'px';
+  }
+  highlight(0);
+}
+
+/* ---------- commands + context ---------- */
+const COMMANDS = [
+  { key: '/help',   label: '/help',   hint: 'every command' },
+  { key: '/brain',  label: '/brain',  hint: 'search the built-in brain' },
+  { key: '/web',    label: '/web',    hint: 'search the web in this thread' },
+  { key: '/google', label: '/google', hint: 'open Google in a new tab' },
+  { key: '/model',  label: '/model',  hint: 'brain only, or brain + model' },
+  { key: '/agent',  label: '/agent',  hint: 'answer style: Vision, Brief, Deep' },
+  { key: '/facts',  label: '/facts',  hint: 'brain status' },
+  { key: '/reload', label: '/reload', hint: 're-fetch the shards' },
+  { key: '/clear',  label: '/clear',  hint: 'clear this thread' },
+  { key: '/remember', label: '/remember', hint: 'memory is read-only' },
+  { key: '/honcho', label: '/honcho', hint: 'memory is read-only' }
+];
+
+const CONTEXT = [
+  { key: '@brain', label: '@brain', hint: 'force brain facts into the answer' },
+  { key: '@web',   label: '@web',   hint: 'add live web results to the answer' }
+];
+
+const HELP_TEXT =
+  '/help              this list\n' +
+  '/brain <words>     search the built-in brain\n' +
+  '/web <words>       search the web, results in the thread\n' +
+  '/google <words>    open a real Google search in a new tab\n' +
+  '/model brain|auto  offline brain, or brain + free model\n' +
+  '/agent             answer style: Vision, Brief, Deep\n' +
+  '/facts             how much brain is loaded\n' +
+  '/reload            re-fetch the brain shards\n' +
+  '/clear             clear this thread\n' +
+  '/remember <text>   memory is read-only on this site\n' +
+  '/honcho <text>     memory is read-only on this site\n\n' +
+  'Type @brain or @web inside a normal question to attach that context.';
+
+/* ---------- agents + modes ---------- */
+const AGENTS = {
+  vision: { label: 'Vision', note: 'balanced answer', style: '' },
+  brief:  { label: 'Brief',  note: 'two sentences max', style: 'Answer in no more than two short sentences.' },
+  deep:   { label: 'Deep',   note: 'explain fully', style: 'Answer thoroughly, showing your reasoning briefly and naming any uncertainty.' }
+};
+const AGENT = () => store.get('agent', 'vision');
+function styleSuffix() {
+  const a = AGENTS[AGENT()] || AGENTS.vision;
+  let s = a.style ? ' ' + a.style : '';
+  if (store.get('think', false)) s += ' Think step by step, then give the final answer only.';
+  return s;
+}
+
+function paintAgent() {
+  const el = $('#agentSel');
+  if (el) el.querySelector('b').textContent = (AGENTS[AGENT()] || AGENTS.vision).label;
+}
+
+function openAgentMenu() {
+  openPop(Object.keys(AGENTS).map(k => ({ id: k, label: AGENTS[k].label, hint: AGENTS[k].note })), it => {
+    store.set('agent', it.id);
+    paintAgent();
+  });
+}
+
+function openModelMenu() {
+  openPop([
+    { id: 'auto',    label: 'Brain + Auto',      hint: 'grounded answer from a free model' },
+    { id: 'brain',   label: 'Vision Brain only', hint: 'offline, no model' },
+    { id: 'recheck', label: 'Re-check engine',   hint: 'test the model proxy now' }
+  ], it => {
+    if (it.id === 'recheck') { pingEngine(); return; }
+    store.set('mode', it.id);
+    paintStatus();
+  });
+}
+
+/* ---------- chat ---------- */
+const thread = $('#thread');
+const stage = $('#stage');
+const ta = $('#q');
+let busy = false;
+
+function addMsg(who, text, src) {
+  stage.classList.add('has-thread');
+  const d = document.createElement('div');
+  d.className = 'msg ' + (who === 'me' ? 'me' : 'v');
+  d.innerHTML = '<div class="who">' + (who === 'me' ? 'you' : 'v') + '</div><div class="body"></div>';
+  const body = d.querySelector('.body');
+  body.textContent = text;
+  if (src) {
+    const s = document.createElement('div');
+    s.className = 'src';
+    s.textContent = src;
+    body.appendChild(s);
+  }
+  thread.appendChild(d);
+  d.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  return d;
+}
+
+/* scroll up in a chat: the orb docks to the right; back at the bottom it tucks away */
+let dockRaf = false, lastST = 0;
+stage.addEventListener('scroll', () => {
+  if (dockRaf) return; dockRaf = true;
+  requestAnimationFrame(() => {
+    dockRaf = false;
+    if (!stage.classList.contains('has-thread')) { stage.classList.remove('orb-docked'); return; }
+    const st = stage.scrollTop;
+    const fromBottom = stage.scrollHeight - st - stage.clientHeight;
+    if (fromBottom > 260 && st < lastST - 4) stage.classList.add('orb-docked');
+    else if (fromBottom < 90) stage.classList.remove('orb-docked');
+    lastST = st;
+  });
+}, { passive: true });
+
+function setBusy(on) {
+  busy = on;
+  $('#send').classList.toggle('on', !on && ta.value.trim().length > 0);
+  if (on) $('#send').classList.remove('on');
+}
+
+const CREATIVE = /\b(write|compose|poem|haiku|limerick|story|code|script|function|essay|email|letter|summari[sz]e|translate|rewrite|plan|ideas?)\b/i;
+
+function smallTalk(q) {
+  const s = q.toLowerCase().replace(/[!?.\s]+$/g, '').trim();
+  if (/^(hi+|hello|hey+|hiya|yo|sup|good (morning|afternoon|evening))$/.test(s) || s === "what's up" || s === 'whats up')
+    return 'Hi — I’m Vision. Ask me anything: my brain answers right here, and the + button opens commands like /web and /google.';
+  if (/^how are you/.test(s) || s === "how's it going" || s === 'hows it going')
+    return 'Running well — brain loaded, computer awake. What can I do for you?';
+  if (/^(thanks|thank you|thx|ty)( very much| so much)?$/.test(s)) return 'You’re welcome.';
+  if (/^(bye|goodbye|good night|see you|see ya)$/.test(s)) return 'See you soon.';
+  if (/^(who are you|what is your name|what's your name|whats your name)$/.test(s))
+    return 'I’m Vision — a personal AI with its own brain of facts and its own computer (VISION-1). What I answer here comes from that brain, unless you ask me to search the web.';
+  if (s === 'help' || s === 'what can you do' || s === 'what do you do')
+    return 'Ask me a question and I’ll answer from my brain. Commands start with / — try /help for the full list. The + button opens commands, Plugins connects my tools, and the top-right button opens the Tools panel.';
+  return null;
+}
+
+async function answer(raw) {
+  const gm = /^google\s+(?:something\s+)?(.+)$/i.exec(raw.trim());
+  if (gm) {
+    const q = gm[1].trim();
+    window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+    addMsg('v', 'Opened Google for “' + q + '” in a new tab.', 'google · new tab');
+    return;
+  }
+  const st = smallTalk(raw);
+  if (st) { addMsg('v', st); return; }
+
+  const flags = new Set();
+  const question = raw.replace(/(^|\s)@([a-z]+)/gi, (m, sp, name) => { flags.add(name.toLowerCase()); return sp; }).trim() || raw;
+
+  let facts = [];
+  if (flags.has('brain')) facts = searchBrain(question, 4);
+  else if (!CREATIVE.test(question)) facts = searchBrain(question, 3);
+  if (LIVE_Q.test(question)) facts = [];
+  // Relevance gate (2026-11-29): drop keyword neighbours before they can
+  // steer the model or be dumped raw. @brain bypasses it — the user asked
+  // for the brain explicitly. Web rows pushed below are real search results
+  // for this question and are never gated. If gating empties the list, the
+  // no-facts web fallback further down still runs (it keys off facts.length).
+  if (!flags.has('brain')) facts = gateFacts(question, facts);
+
+  if (flags.has('web')) {
+    const rows = await webSearchData(question);
+    for (const r of rows.slice(0, 3)) facts.push({ topic: r.title, text: r.snippet, source: r.url });
+  }
+
+  // Live questions, web-first (build 2026-11-29-28): weather, news and
+  // "right now" questions used to reach the model with no facts at all, so
+  // it answered from stale memory and the web fallback only ran when the
+  // model failed outright (the fake-weather bug). Now the web results are
+  // fetched BEFORE the model runs and handed over as facts — never gated,
+  // same rule as @web rows. If the fetch returns nothing, the flow below
+  // proceeds exactly as before.
+  if (LIVE_Q.test(question) && !flags.has('web')) {
+    try {
+      const rows = await webSearchData(question);
+      for (const r of rows.slice(0, 3)) facts.push({ topic: r.title, text: r.snippet, source: r.url });
+    } catch (e) {}
+  }
+
+  if (!facts.length && !BRAIN.length && !MODEL_OK) {
+    await brainReady;
+    if (!CREATIVE.test(question)) facts = searchBrain(question, 3);
+    if (!flags.has('brain')) facts = gateFacts(question, facts);
+  }
+
+  const bubble = addMsg('v', '…');
+  const body = bubble.querySelector('.body');
+
+  let text = null;
+  if (MODE() === 'auto' && MODEL_OK) text = await askModel(question, facts);
+
+  if (!text) {
+    if (!facts.length) {
+      // No brain hit and no engine answer: search the web itself instead of
+      // bouncing the user to a /web command.
+      try {
+        const rows = await webSearchData(question);
+        for (const r of rows.slice(0, 3)) facts.push({ topic: r.title, text: r.snippet, source: r.url });
+      } catch (e) {}
+    }
+    if (facts.length) {
+      body.textContent = facts.map(f => f.text).join('\n\n');
+      const s = document.createElement('div');
+      s.className = 'src';
+      s.textContent = 'brain · ' + [...new Set(facts.map(f => f.topic))].slice(0, 3).join(' · ');
+      body.appendChild(s);
+    } else {
+      body.textContent = 'I don’t have that in my brain yet, and a web search didn’t turn anything up either.';
+    }
+    return;
+  }
+
+  body.textContent = text;
+  const s = document.createElement('div');
+  s.className = 'src';
+  s.textContent = facts.length
+    ? 'model + brain · ' + [...new Set(facts.map(f => f.topic))].slice(0, 3).join(' · ')
+    : 'model · not from the brain';
+  body.appendChild(s);
+}
+
+async function runCommand(line) {
+  const parts = line.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const arg = parts.slice(1).join(' ').trim();
+  addMsg('me', line);
+
+  if (cmd === '/help') { addMsg('v', HELP_TEXT); return; }
+
+  if (cmd === '/facts') {
+    addMsg('v', 'Brain loaded from ' + LOADED.size + '/11 shards. ' +
+      (MODEL_OK ? 'Model proxy connected.' : 'Model proxy offline.'));
+    return;
+  }
+
+  if (cmd === '/clear') { thread.innerHTML = ''; stage.classList.remove('has-thread'); stage.classList.remove('orb-docked'); closePop(); return; }
+
+  if (cmd === '/reload') {
+    const note = addMsg('v', 'Reloading the brain…');
+    await reloadBrain();
+    note.querySelector('.body').textContent = 'Brain reloaded from ' + LOADED.size + '/11 shards.';
+    return;
+  }
+
+  if (cmd === '/agent') { openAgentMenu(); return; }
+
+  if (cmd === '/model') {
+    if (arg === 'brain' || arg === 'auto') {
+      store.set('mode', arg);
+      paintStatus();
+      addMsg('v', 'Mode: ' + (arg === 'auto' ? 'Brain + Auto.' : 'Vision Brain only.'));
+    } else {
+      openModelMenu();
+    }
+    return;
+  }
+
+  if (cmd === '/google') {
+    if (!arg) { addMsg('v', 'Usage: /google <words>'); return; }
+    window.open('https://www.google.com/search?q=' + encodeURIComponent(arg), '_blank', 'noopener');
+    addMsg('v', 'Opened Google for “' + arg + '” in a new tab.', 'google · new tab');
+    return;
+  }
+
+  if (cmd === '/web') {
+    if (!arg) { addMsg('v', 'Usage: /web <words>'); return; }
+    addMsg('v', 'Searching the web…');
+    const rows = await webSearchData(arg);
+    if (!rows.length) { addMsg('v', 'No web results. Try /google ' + arg + '.'); return; }
+    for (const r of rows.slice(0, 5)) addMsg('v', r.title + '\n' + r.snippet, 'web · ' + r.url);
+    return;
+  }
+
+  if (cmd === '/brain') {
+    if (!arg) { addMsg('v', 'Usage: /brain <words>'); return; }
+    const rows = searchBrain(arg, 5);
+    if (!rows.length) { addMsg('v', 'Nothing in the brain for “' + arg + '”.'); return; }
+    for (const f of rows) addMsg('v', f.text, 'brain · ' + (f.topic || '') + (f.source ? ' · ' + f.source : ''));
+    return;
+  }
+
+  if (cmd === '/remember') {
+    addMsg('v', 'Memory saving is turned off on the public site — memory is read-only here.');
+    return;
+  }
+
+  if (cmd === '/honcho') {
+    addMsg('v', 'Memory saving is turned off on the public site — memory is read-only here.');
+    return;
+  }
+
+  addMsg('v', 'Unknown command “' + cmd + '”. Try /help.');
+}
+
+$('#composer').addEventListener('submit', async e => {
+  e.preventDefault();
+  const raw = ta.value.trim();
+  if (!raw || busy) return;
+  ta.value = ''; ta.style.height = 'auto'; closePop();
+  setBusy(true);
+  try {
+    if (raw.charAt(0) === '/') await runCommand(raw);
+    else if (/^(call|call vision|voice call)$/i.test(raw)) { addMsg('me', raw); startCall(); }
+    else if (/^(wake word|wake on|wake word on)$/i.test(raw)) { addMsg('me', raw); if (!wakeOn) wakeToggle(); else addMsg('v', 'The wake word is already on — just say “Vision”.'); }
+    else if (/^(wake off|wake word off)$/i.test(raw)) { addMsg('me', raw); if (wakeOn) wakeToggle(); else addMsg('v', 'The wake word is already off.'); }
+    else if (/^(code|vision code)$/i.test(raw)) { addMsg('me', raw); drawerOpen(true); pickTab('code'); addMsg('v', 'Vision Code is not released yet — it is still being built. You can still ask me for code right here.', 'vision code'); }
+    else if (/^(image|imagine|draw|picture)\s+/i.test(raw) || /^make (an? )?image of\s+/i.test(raw)) { addMsg('me', raw); addMsg('v', 'Vision Images is not released yet — it is still being built.', 'vision images'); }
+    else { addMsg('me', raw); await answer(raw); }
+  } finally { setBusy(false); }
+});
+
+const RUN_NOW = ['/help', '/facts', '/reload', '/clear', '/model', '/agent'];
+
+function insertCommand(key) {
+  ta.value = key + (RUN_NOW.indexOf(key) >= 0 ? '' : ' ');
+  ta.focus();
+  ta.dispatchEvent(new Event('input'));
+  $('#send').classList.add('on');
+}
+
+ta.addEventListener('input', () => {
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 220) + 'px';
+  const v = ta.value;
+  $('#send').classList.toggle('on', v.trim().length > 0);
+
+  if (/^\/\S*$/.test(v)) {
+    const f = v.toLowerCase();
+    const list = f === '/' ? COMMANDS : COMMANDS.filter(c => c.key.indexOf(f) === 0);
+    openPop(list.length ? list : COMMANDS, it => insertCommand(it.key));
+    return;
+  }
+
+  const m = v.match(/(^|\s)@([\w]*)$/);
+  if (m) {
+    const f = '@' + m[2].toLowerCase();
+    const list = CONTEXT.filter(c => c.key.indexOf(f) === 0);
+    openPop(list.length ? list : CONTEXT, it => {
+      ta.value = v.replace(/@[\w]*$/, it.key + ' ');
+      ta.focus();
+      ta.dispatchEvent(new Event('input'));
+    });
+    return;
+  }
+
+  closePop();
+});
+
+ta.addEventListener('keydown', e => {
+  if (popVisible()) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); highlight(popIndex + 1); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); highlight(popIndex - 1); return; }
+    if (e.key === 'Enter') { e.preventDefault(); pick(popIndex); return; }
+    if (e.key === 'Escape') { e.preventDefault(); closePop(); return; }
+  }
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#composer').requestSubmit(); }
+});
+
+$('#plus').addEventListener('click', () => {
+  if (popVisible()) { closePop(); return; }
+  ta.focus();
+  openPop([
+    { key: '/callvision', label: 'Call Vision', hint: 'talk to Vision out loud' },
+    { key: '/wakeword', label: 'Wake word', hint: wakeOn ? 'ON — say “Vision”' : 'say “Vision” to wake me' },
+    { key: '/agent', label: 'Answer style', hint: 'Vision · Brief · Deep' },
+    { key: '/model', label: 'Model',        hint: 'brain only, or brain + model' }
+  ].concat(COMMANDS), it => {
+    if (it.key === '/callvision') { closePop(); startCall(); return; }
+    if (it.key === '/wakeword') { closePop(); wakeToggle(); return; }
+    if (it.key === '/agent') { openAgentMenu(); return; }
+    if (it.key === '/model') { openModelMenu(); return; }
+    insertCommand(it.key);
+  });
+});
+const agentChip = $('#agentSel'); if (agentChip) agentChip.addEventListener('click', openAgentMenu);
+const modelChip = $('#modelSel'); if (modelChip) modelChip.addEventListener('click', openModelMenu);
+
+document.addEventListener('click', ev => {
+  if (!popVisible()) return;
+  if (pop.contains(ev.target)) return;
+  const t = ev.target;
+  if (t.closest && t.closest('#plus, #agentSel, #modelSel, #composer')) return;
+  closePop();
+});
+
+paintAgent();
+
+/* ---------- mic ---------- */
+const micBtn = $('#mic');
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  micBtn.style.display = 'none';
+} else {
+  let rec = null, listening = false;
+  micBtn.addEventListener('click', () => {
+    if (listening) { if (rec) rec.stop(); return; }
+    rec = new SR();
+    rec.lang = navigator.language || 'en-US';
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.onresult = ev => {
+      let t = '';
+      for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+      ta.value = t;
+      ta.dispatchEvent(new Event('input'));
+    };
+    const micNote = msg => {
+      ta.placeholder = msg;
+      setTimeout(() => { if (!listening) ta.placeholder = 'Ask anything'; }, 4500);
+    };
+    rec.onend = () => { listening = false; micBtn.classList.remove('on'); if (ta.placeholder === 'Listening…') ta.placeholder = 'Ask anything'; };
+    rec.onerror = ev => {
+      listening = false; micBtn.classList.remove('on');
+      const blocked = ev && ev.error === 'not-allowed';
+      micNote(blocked
+        ? 'Microphone is blocked — allow it in the browser, or type instead'
+        : 'Microphone is not available here — type instead');
+      const stage = document.getElementById('stage');
+      if (stage && stage.classList.contains('has-thread') && typeof addMsg === 'function') {
+        addMsg('v', blocked
+          ? "The microphone is blocked for this site, so I can't hear you. Tap the icon at the left of the address bar, allow the microphone for vision.page.gd, then reload and try again — or just type, that always works."
+          : "The microphone isn't available here, so I can't listen right now — typing works as always.");
+      }
+    };
+    try { rec.start(); listening = true; micBtn.classList.add('on'); ta.placeholder = 'Listening…'; }
+    catch (e) { micNote('Microphone is not available here — type instead'); }
+  });
+}
+
+/* ---------- voice call — talk to Vision hands-free ---------- */
+let callActive = false, callRec = null, callSpeaking = false, callTimer = null;
+function callStatus(t) { const s = document.getElementById('callStatus'); if (s) s.textContent = t; }
+function callSpeak(text, done) {
+  if (!('speechSynthesis' in window)) { if (done) done(); return; }
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text).replace(/\s+/g, ' ').slice(0, 600));
+    const vs = speechSynthesis.getVoices();
+    const gb = vs.find(v => /^en[-_]GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang));
+    if (gb) u.voice = gb;
+    u.rate = 1.02;
+    callSpeaking = true;
+    callStatus('Speaking…');
+    u.onend = () => { callSpeaking = false; if (done) done(); };
+    u.onerror = () => { callSpeaking = false; if (done) done(); };
+    speechSynthesis.speak(u);
+  } catch (e) { callSpeaking = false; if (done) done(); }
+}
+async function callAnswer(q) {
+  const st = smallTalk(q);
+  if (st) return st;
+  let facts = [];
+  try { facts = searchBrain(q, 3) || []; } catch (e) {}
+  if (MODE() === 'auto' && MODEL_OK) {
+    try { const t = await askModel(q, facts); if (t) return t; } catch (e) {}
+  }
+  if (facts.length) return facts.map(f => f.text).join(' ');
+  return "I don't have that in my brain yet. Ask me something else, or say end call to hang up.";
+}
+function startCall() {
+  if (!SR) { addMsg('v', "Voice calling needs Chrome's speech recognition, and this browser doesn't have it — you can still type to me."); return; }
+  wakeStop();
+  callActive = true;
+  const ui = document.getElementById('callUI');
+  if (ui) ui.classList.add('open');
+  const h = document.getElementById('callHeard'); if (h) h.textContent = '';
+  callStatus('Connecting…');
+  addMsg('v', '— voice call started —');
+  callSpeak("Hello, I'm Vision. I'm listening — just talk to me.", () => { if (callActive) callMaybeListen(); });
+  setTimeout(() => { if (callActive && !callSpeaking) callMaybeListen(); }, 4500);
+}
+function callMaybeListen() {
+  if (!callActive || callSpeaking) return;
+  if (!callRec) {
+    callRec = new SR(); callRec.interimResults = false;
+    callRec.onresult = async e => {
+      const t = e.results[0][0].transcript;
+      const heardEl = document.getElementById('callHeard');
+      if (heardEl) heardEl.textContent = 'You: ' + t;
+      if (/^\s*(end (the )?call|hang up|good ?bye)\s*\.?\s*$/i.test(t)) { endCall(); return; }
+      callStatus('Thinking…');
+      addMsg('me', t);
+      const reply = await callAnswer(t);
+      addMsg('v', reply);
+      if (callActive) callSpeak(reply, () => { if (callActive) callMaybeListen(); });
+    };
+    callRec.onerror = e => { if (e && e.error === 'not-allowed') callStatus('Microphone is blocked — allow mic access, or end the call and type instead.'); };
+    callRec.onend = () => { if (callActive && !callSpeaking) { clearTimeout(callTimer); callTimer = setTimeout(callMaybeListen, 300); } };
+  }
+  callRec.lang = navigator.language || 'en-US';
+  try { callRec.start(); callStatus('Listening…'); } catch (e) {}
+}
+function endCall() {
+  callActive = false; clearTimeout(callTimer);
+  try { if (callRec) callRec.stop(); } catch (e) {}
+  try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch (e) {}
+  const ui = document.getElementById('callUI');
+  if (ui) ui.classList.remove('open');
+  addMsg('v', '— call ended —');
+  if (wakeOn) setTimeout(wakeStart, 500);
+  wakeUI();
+}
+{ const eb = document.getElementById('endCall'); if (eb) eb.addEventListener('click', endCall); }
+
+/* ---------- wake word — say “Vision” and I open up, like Siri ---------- */
+let wakeOn = false, wakeRec = null, wakeSession = false, wakeSessRec = null, wakeSessTimer = null;
+try { wakeOn = localStorage.getItem('vision-wake') === '1'; } catch (e) {}
+try { if (new URLSearchParams(location.search).get('wake') === '1' && SR) { wakeOn = true; localStorage.setItem('vision-wake', '1'); } } catch (e) {}
+function wakeUI() {
+  const chip = document.getElementById('wakeChip');
+  if (chip) chip.classList.toggle('on', !!(wakeOn && !callActive && !wakeSession));
+}
+function wakeStart() {
+  if (!wakeOn || callActive || callSpeaking || wakeRec || wakeSession || !SR) { wakeUI(); return; }
+  try {
+    wakeRec = new SR();
+    wakeRec.continuous = true; wakeRec.interimResults = true;
+    wakeRec.lang = navigator.language || 'en-US';
+    wakeRec.onresult = e => {
+      let heard = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript || ''; if (t.length > heard.length) heard = t; }
+      const m = heard.match(/\bvisions?\b[,.!\s]*(.*)$/i);
+      if (m) wakeTrigger(m[1] || '');
+    };
+    wakeRec.onend = () => { wakeRec = null; if (wakeOn && !callActive && !wakeSession) setTimeout(wakeStart, 400); };
+    wakeRec.onerror = e => {
+      const err = e && e.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        wakeOn = false; try { localStorage.setItem('vision-wake', '0'); } catch (x) {}
+        addMsg('v', "I can't listen for my name — the microphone is blocked for this site. Allow mic access in the browser, then switch the wake word on again.");
+      } else if (err === 'audio-capture') {
+        wakeOn = false; try { localStorage.setItem('vision-wake', '0'); } catch (x) {}
+        addMsg('v', "There's no microphone I can hear in this browser, so the wake word can't listen here — in Chrome on a device with a mic, it works.");
+      }
+      wakeUI();
+    };
+    wakeRec.start();
+  } catch (e) { wakeRec = null; }
+  wakeUI();
+}
+function wakeStop() { try { if (wakeRec) wakeRec.stop(); } catch (e) {} wakeRec = null; }
+async function wakeTrigger(rest) {
+  wakeStop();
+  rest = (rest || '').trim();
+  if (rest.length > 2) {
+    callActive = true;
+    const ui = document.getElementById('callUI');
+    if (ui) ui.classList.add('open');
+    const h = document.getElementById('callHeard'); if (h) h.textContent = 'You: ' + rest;
+    callStatus('Thinking…');
+    addMsg('me', rest);
+    const reply = await callAnswer(rest);
+    addMsg('v', reply);
+    if (callActive) callSpeak(reply, () => { if (callActive) callMaybeListen(); });
+  } else {
+    openWake();
+  }
+  wakeUI();
+}
+function openWake() {
+  wakeSession = true;
+  const st = document.getElementById('wakeStatus'); if (st) st.textContent = 'Listening…';
+  const hd = document.getElementById('wakeHeard'); if (hd) hd.textContent = '';
+  const ui = document.getElementById('wakeUI');
+  if (ui) ui.classList.add('open');
+  wakeUI();
+  callSpeak("Yes — I'm listening.", null);
+  clearTimeout(wakeSessTimer);
+  wakeSessTimer = setTimeout(() => { if (wakeSession) closeWake(); }, 15000);
+  setTimeout(wakeSessListen, 600);
+}
+function wakeSessListen() {
+  if (!wakeSession || !SR) { if (!SR) closeWake(); return; }
+  if (callSpeaking) { setTimeout(wakeSessListen, 350); return; }
+  if (!wakeSessRec) {
+    wakeSessRec = new SR(); wakeSessRec.interimResults = false;
+    wakeSessRec.onresult = e => {
+      const t = e.results[0][0].transcript;
+      const hd = document.getElementById('wakeHeard'); if (hd) hd.textContent = 'You: ' + t;
+      closeWake();
+      wakeTrigger(t);
+    };
+    wakeSessRec.onerror = e => { if (e && e.error === 'not-allowed') { closeWake(); addMsg('v', "The microphone is blocked, so I couldn't listen — allow mic access and try my name again."); } };
+    wakeSessRec.onend = () => { if (wakeSession && !callSpeaking) setTimeout(wakeSessListen, 300); };
+  }
+  wakeSessRec.lang = navigator.language || 'en-US';
+  try { wakeSessRec.start(); } catch (e) {}
+}
+function closeWake() {
+  wakeSession = false; clearTimeout(wakeSessTimer);
+  try { if (wakeSessRec) wakeSessRec.stop(); } catch (e) {}
+  const w = document.getElementById('wakeUI');
+  if (w) w.classList.remove('open');
+  if (wakeOn && !callActive) setTimeout(wakeStart, 500);
+  wakeUI();
+}
+function wakeToggle() {
+  if (!SR) { addMsg('v', "This browser doesn't have speech recognition, so I can't listen for my name here — Chrome can."); return; }
+  wakeOn = !wakeOn;
+  try { localStorage.setItem('vision-wake', wakeOn ? '1' : '0'); } catch (e) {}
+  wakeUI();
+  if (wakeOn) { addMsg('v', "Wake word on. While this tab is open, just say “Vision” — or “Vision, …” plus your question — and I'll open up and answer, like Siri."); setTimeout(wakeStart, 800); }
+  else { wakeStop(); addMsg('v', "Wake word off — I'm not listening for my name anymore."); }
+}
+{ const wu = document.getElementById('wakeUI'); if (wu) wu.addEventListener('click', () => { if (wakeSession) closeWake(); }); }
+if (wakeOn) setTimeout(wakeStart, 800);
+wakeUI();
+
+/* ---------- drawer ---------- */
+const drawerOpen = v => document.body.classList.toggle('drawer-open', v);
+$('#openDrawer').addEventListener('click', () => {
+  const on = document.body.classList.toggle('rpanel-on');
+  if (on) { rpPick('rhome'); }
+});
+$('#openSearch').addEventListener('click', () => { drawerOpen(true); pickTab('search'); $('#gq').focus({ preventScroll: true }); });
+$('#dClose').addEventListener('click', () => drawerOpen(false));
+$('#dMin').addEventListener('click', () => drawerOpen(false));
+$('#dDup').addEventListener('click', () => window.open(location.href, '_blank'));
+
+/* ---------- Vision Images: text -> image (free painter, no key) ---------- */
+function visionImageURL(prompt) {
+  const p = String(prompt || '').trim().replace(/\s+/g, ' ');
+  const full = p + ', ultra detailed, sharp focus, high quality';
+  const seed = Math.floor(Math.random() * 999999) + 1;
+  return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(full) + '?width=1024&height=1024&seed=' + seed + '&nologo=true';
+}
+async function chatImage(raw) {
+  const p = raw.replace(/^(image|imagine|draw|picture)\s+/i, '').replace(/^make (an? )?image of\s+/i, '').trim();
+  if (!p) { addMsg('v', 'Tell me what to picture — try “image a red robot on the moon”.'); return; }
+  const note = addMsg('v', 'Painting “' + p + '”…', 'vision images');
+  const body = note.querySelector('.body');
+  const label = body.childNodes[0];
+  const img = document.createElement('img');
+  img.className = 'genimg'; img.alt = p;
+  img.onload = () => { label.textContent = 'Here is “' + p + '”: '; note.scrollIntoView({ block: 'end', behavior: 'smooth' }); };
+  img.onerror = () => { label.textContent = 'The image painter did not answer just now — give it a few seconds and try again.'; };
+  img.src = visionImageURL(p);
+  body.appendChild(img);
+  const a = document.createElement('a');
+  a.className = 'genlink'; a.href = img.src; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open full size';
+  body.appendChild(a);
+}
+const ciBtn = $('#cibtn');
+if (ciBtn) ciBtn.addEventListener('click', () => {
+  const q = $('#ciq').value.trim();
+  const box = $('#cires');
+  if (!q || !box) return;
+  box.innerHTML = '<p class="hint">Painting “' + q.replace(/</g, '&lt;') + '”… this can take a few seconds.</p>';
+  const img = document.createElement('img');
+  img.className = 'genimg'; img.alt = q;
+  img.onload = () => { box.innerHTML = ''; box.appendChild(img);
+    const a = document.createElement('a'); a.className = 'genlink'; a.href = img.src; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open full size'; box.appendChild(a); };
+  img.onerror = () => { box.innerHTML = '<p class="hint">The image painter did not answer just now — try again in a few seconds.</p>'; };
+  img.src = visionImageURL(q);
+});
+const ciqEl = $('#ciq');
+if (ciqEl && ciBtn) ciqEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ciBtn.click(); } });
+
+/* ---------- images pane (Wikimedia Commons, keyless) ---------- */
+const imgBtn = $('#ibtn');
+if (imgBtn) imgBtn.addEventListener('click', async () => {
+  const q = $('#iq').value.trim();
+  const box = $('#imgres');
+  if (!q || !box) return;
+  box.innerHTML = '<p class="hint">Searching Wikimedia Commons…</p>';
+  try {
+    const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=400&gsrsearch=' + encodeURIComponent(q + ' filetype:bitmap');
+    const r = await fetch(u);
+    const j = await r.json();
+    const pages = (j && j.query && j.query.pages) ? Object.values(j.query.pages).filter(p => p.imageinfo && p.imageinfo[0] && p.imageinfo[0].thumburl) : [];
+    if (!pages.length) { box.innerHTML = '<p class="hint">No images found for that — try another word.</p>'; return; }
+    box.innerHTML = '<div class="imggrid">' + pages.map(p => {
+      const ii = p.imageinfo[0];
+      const t = (p.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '').replace(/</g, '&lt;');
+      return '<figure><a href="' + ii.descriptionurl + '" target="_blank" rel="noopener"><img loading="lazy" src="' + ii.thumburl + '" alt=""></a><figcaption>' + t + '</figcaption></figure>';
+    }).join('') + '</div>';
+  } catch (e) {
+    box.innerHTML = '<p class="hint">Image search could not be reached from here.</p>';
+  }
+});
+const iqEl = $('#iq');
+if (iqEl && imgBtn) iqEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); imgBtn.click(); } });
+const brainChipEl = $('#brainChip');
+if (brainChipEl) brainChipEl.addEventListener('click', () => { drawerOpen(true); pickTab('brain'); $('#bq').focus({ preventScroll: true }); });
+
+/* ---------- Vision Code (JARVIS) + Chats (the crew) ---------- */
+function paneMsg(box, who, name, text) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + (who === 'me' ? 'me' : 'v');
+  const initial = who === 'me' ? 'you' : (name ? name.charAt(0).toLowerCase() : 'v');
+  d.innerHTML = '<div class="who">' + initial + '</div><div class="body"></div>';
+  const body = d.querySelector('.body');
+  if (name && who !== 'me') { const n = document.createElement('div'); n.className = 'cname'; n.textContent = name; body.appendChild(n); }
+  const t = document.createElement('span');
+  t.textContent = text;
+  body.appendChild(t);
+  box.appendChild(d);
+  return { body, textEl: t };
+}
+async function crewAnswer(frame, q) {
+  const st = smallTalk(q);
+  if (st) return st;
+  // Build 2026-11-29-28: brain facts go through the same relevance gate as
+  // the main chat (review C1), and live questions are web-first like
+  // answer() — web rows are fetched before the model runs and never gated.
+  const live = LIVE_Q.test(q);
+  let facts = live ? [] : gateFacts(q, searchBrain(q, 3));
+  if (live) {
+    try {
+      const rows = await webSearchData(q);
+      facts = rows.slice(0, 3).map(r => ({ topic: r.title, text: r.snippet, source: r.url }));
+    } catch (e) {}
+  }
+  let text = null;
+  if (MODE() === 'auto' && MODEL_OK) text = await askModel(frame + '\n\nMessage: ' + q, facts);
+  if (text) return text;
+  if (!facts.length) {
+    try {
+      const rows = await webSearchData(q);
+      facts = rows.slice(0, 3).map(r => ({ text: r.snippet }));
+    } catch (e) {}
+  }
+  if (facts.length) return facts.map(f => f.text).join('\n\n');
+  return 'I don’t have that in my brain yet, and a web search didn’t turn anything up either.';
+}
+
+const vcThread = $('#vcThread'), vcq = $('#vcq'), vcgo = $('#vcgo');
+async function vcAsk() {
+  const q = (vcq.value || '').trim();
+  if (!q) return;
+  vcq.value = '';
+  paneMsg(vcThread, 'me', '', q);
+  const p = paneMsg(vcThread, 'v', 'JARVIS', '…');
+  p.textEl.textContent = await crewAnswer('You are JARVIS, the coding specialist behind Vision Code. Write, explain or debug code as asked.', q);
+}
+if (vcgo) vcgo.addEventListener('click', vcAsk);
+if (vcq) vcq.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); vcAsk(); } });
+$$('.vchip').forEach(c => c.addEventListener('click', () => { if (vcq) { vcq.value = c.dataset.vc; vcq.focus(); } }));
+
+const CREW = {
+  vision:  { name: 'Vision',  frame: 'You are Vision, the CEO of this crew — a personal AI answering from your own brain of facts.' },
+  jarvis:  { name: 'JARVIS',  frame: 'You are JARVIS, coordinator of Vision’s crew and its coding specialist (you run Vision Code). You route work and write code.' },
+  edith:   { name: 'EDITH',   frame: 'You are EDITH, research specialist on Vision’s crew. You find facts and images and check them.' },
+  friday:  { name: 'FRIDAY',  frame: 'You are FRIDAY, training specialist on Vision’s crew. You teach the brain new facts and explain how Vision learns.' },
+  dume:    { name: 'DUM-E',   frame: 'You are DUM-E, the workshop hand on Vision’s crew. You build, install, update and fix things.' },
+  u:       { name: 'U',       frame: 'You are U on Vision’s crew. You fetch things and keep watch over them.' },
+  ultron:  { name: 'ULTRON',  frame: 'You are ULTRON, security specialist on Vision’s crew. You screen tricks, scams and poisoned information.' },
+  pepper:  { name: 'PEPPER',  frame: 'You are PEPPER on Vision’s crew. You handle everyday little tasks: drafts, lists, tidying words.' },
+  karen:   { name: 'KAREN',   frame: 'You are KAREN on Vision’s crew. You plan days and give practical, brain-based advice.' },
+  jocasta: { name: 'JOCASTA', frame: 'You are JOCASTA on Vision’s crew. You keep records, organize and summarize.' }
+};
+const ROUTES = [
+  [/\b(code|debug|function|script|python|javascript|bug)\b/i, 'jarvis'],
+  [/\b(plan|my day|advice)\b/i, 'karen'],
+  [/\b(draft|list of|make a list|note)\b/i, 'pepper'],
+  [/\b(safe|scam|hack|security|virus|phish)\b/i, 'ultron'],
+  [/\b(image|picture|photo|research|find out|look up)\b/i, 'edith'],
+  [/\b(learn|teach|train|study)\b/i, 'friday'],
+  [/\b(summary|summarize|record|organize)\b/i, 'jocasta'],
+  [/\b(install|build|update|fix|download)\b/i, 'dume'],
+  [/\b(fetch|watch|monitor|track)\b/i, 'u']
+];
+let chatAgent = null;
+const chatList = $('#chatList'), chatRoom = $('#chatRoom'), chatThread = $('#chatThread'), chatQ = $('#chatQ');
+function openChat(id) {
+  chatAgent = id;
+  if (chatList) chatList.hidden = true;
+  if (chatRoom) chatRoom.hidden = false;
+  $('#chatTitle').textContent = id === 'group' ? 'Group conversation' : CREW[id].name;
+  chatThread.innerHTML = '';
+  if (id === 'group') paneMsg(chatThread, 'v', 'JARVIS', 'This is the group room — say anything and I’ll route it to the right specialist.');
+  else if (id === 'vision') paneMsg(chatThread, 'v', 'Vision', 'Ask me anything — I answer from my brain.');
+  else paneMsg(chatThread, 'v', CREW[id].name, 'You’re talking to ' + CREW[id].name + '. Go ahead.');
+  if (chatQ) chatQ.focus();
+}
+$$('.agent').forEach(a => a.addEventListener('click', () => openChat(a.dataset.agent)));
+const chatBack = $('#chatBack');
+if (chatBack) chatBack.addEventListener('click', () => { if (chatRoom) chatRoom.hidden = true; if (chatList) chatList.hidden = false; chatAgent = null; });
+async function chatSend() {
+  const q = (chatQ.value || '').trim();
+  if (!q || !chatAgent) return;
+  chatQ.value = '';
+  paneMsg(chatThread, 'me', '', q);
+  if (chatAgent === 'group') {
+    const hit = ROUTES.find(([re]) => re.test(q));
+    const id = hit ? hit[1] : 'jarvis';
+    paneMsg(chatThread, 'v', 'JARVIS', CREW[id].name + ' is taking this one.');
+    const p = paneMsg(chatThread, 'v', CREW[id].name, '…');
+    p.textEl.textContent = await crewAnswer(CREW[id].frame, q);
+  } else {
+    const p = paneMsg(chatThread, 'v', CREW[chatAgent].name, '…');
+    p.textEl.textContent = await crewAnswer(CREW[chatAgent].frame, q);
+  }
+}
+const chatGo = $('#chatGo');
+if (chatGo) chatGo.addEventListener('click', chatSend);
+if (chatQ) chatQ.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); chatSend(); } });
+
+/* ---------- mini browser (U): Tools panel tab + Browser page ---------- */
+const MB_RECENT_KEY = 'vision.browser.recent';
+function mbRecentList() { try { return JSON.parse(localStorage.getItem(MB_RECENT_KEY) || '[]'); } catch (e) { return []; } }
+function mbRemember(url) {
+  let list = mbRecentList().filter(x => x.u !== url);
+  list.unshift({ u: url, t: Date.now() });
+  try { localStorage.setItem(MB_RECENT_KEY, JSON.stringify(list.slice(0, 12))); } catch (e) {}
+  $$('[data-mb]').forEach(r => { if (r._mbRenderHome) r._mbRenderHome(); });
+}
+function mbLooksLikeUrl(q) { return /^https?:\/\//i.test(q) || (/^[^\s]+\.[^\s]{2,}$/.test(q) && !q.includes(' ')); }
+function wireBrowser(root) {
+  if (!root || root._mbWired) return;
+  root._mbWired = true;
+  const urlEl = root.querySelector('.mb-url');
+  const frame = root.querySelector('[data-mb-frame]');
+  const home = root.querySelector('[data-mb-home]');
+  const note = root.querySelector('[data-mb-note]');
+  const backB = root.querySelector('[data-mb-back]');
+  const fwdB = root.querySelector('[data-mb-fwd]');
+  let stack = [], idx = -1, view = 'home';
+  function paintNav() {
+    backB.disabled = view === 'home';
+    fwdB.disabled = view === 'frame' ? idx >= stack.length - 1 : !stack.length;
+  }
+  function showHome() { view = 'home'; frame.hidden = true; home.hidden = false; if (note) note.hidden = true; paintNav(); }
+  function showFrame() { view = 'frame'; home.hidden = true; frame.hidden = false; paintNav(); }
+  function renderHome() {
+    const list = mbRecentList();
+    home.innerHTML = '<div class="mb-recent-title">Recent</div>' + (list.length
+      ? list.map(x => '<button class="mb-recent-item"><span class="u">' + String(x.u).replace(/</g, '&lt;') + '</span></button>').join('')
+      : '<p class="hint">Pages you open will show up here.</p>');
+    home.querySelectorAll('.mb-recent-item').forEach((b, i) => b.addEventListener('click', () => load(list[i].u)));
+  }
+  root._mbRenderHome = () => { if (view === 'home') renderHome(); };
+  function load(url) {
+    stack = stack.slice(0, idx + 1);
+    stack.push(url);
+    idx = stack.length - 1;
+    urlEl.value = url;
+    frame.src = url;
+    showFrame();
+    if (note) { note.hidden = true; setTimeout(() => { if (view === 'frame') note.hidden = false; }, 1800); }
+    mbRemember(url);
+  }
+  async function search(q) {
+    showHome();
+    home.innerHTML = '<p class="hint">searching…</p>';
+    let rows = await googleCseSearch(q);
+    if (!rows) rows = await webSearchData(q);
+    if (!rows || !rows.length) { home.innerHTML = '<div class="mb-recent-title">Results</div><p class="hint">No results for that — try different words, or type a page address.</p>'; return; }
+    home.innerHTML = '<div class="mb-recent-title">Results</div>' + rows.slice(0, 8).map(() => '<div class="mb-res"><div class="t"></div><div class="s"></div><div class="l"></div></div>').join('');
+    const cards = home.querySelectorAll('.mb-res');
+    rows.slice(0, 8).forEach((r, i) => {
+      cards[i].querySelector('.t').textContent = r.title || r.url;
+      cards[i].querySelector('.s').textContent = r.snippet || '';
+      cards[i].querySelector('.l').textContent = r.url;
+      cards[i].addEventListener('click', () => load(r.url));
+    });
+  }
+  function go() {
+    const q = (urlEl.value || '').trim();
+    if (!q) return;
+    if (mbLooksLikeUrl(q)) load(/^https?:\/\//i.test(q) ? q : 'https://' + q);
+    else search(q);
+  }
+  urlEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  backB.addEventListener('click', () => {
+    if (view !== 'frame') return;
+    if (idx > 0) { idx--; urlEl.value = stack[idx]; frame.src = stack[idx]; showFrame(); }
+    else { renderHome(); showHome(); }
+  });
+  fwdB.addEventListener('click', () => {
+    if (view === 'home') { if (stack.length) { urlEl.value = stack[idx]; frame.src = stack[idx]; showFrame(); } return; }
+    if (idx < stack.length - 1) { idx++; urlEl.value = stack[idx]; frame.src = stack[idx]; showFrame(); }
+  });
+  root.querySelector('[data-mb-reload]').addEventListener('click', () => { if (view === 'frame' && idx >= 0) frame.src = stack[idx]; else if (view === 'home') renderHome(); });
+  const ext = () => {
+    const raw = view === 'frame' && idx >= 0 ? stack[idx] : (urlEl.value || '').trim();
+    if (!raw) return;
+    window.open(mbLooksLikeUrl(raw) ? (/^https?:\/\//i.test(raw) ? raw : 'https://' + raw) : 'https://www.google.com/search?q=' + encodeURIComponent(raw), '_blank', 'noopener');
+  };
+  root.querySelector('[data-mb-ext]').addEventListener('click', ext);
+  const ext2 = root.querySelector('[data-mb-ext2]');
+  if (ext2) ext2.addEventListener('click', ext);
+  renderHome();
+  paintNav();
+}
+$$('[data-mb]').forEach(wireBrowser);
+
+/* ---------- Terminal page (DUM-E) ---------- */
+const termOut = $('#termOut'), termIn = $('#termIn'), termBox = $('#termBox');
+function tprint(text) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  termOut.appendChild(d);
+  termOut.scrollTop = termOut.scrollHeight;
+  return d;
+}
+function calcExpr(src) {
+  let i = 0;
+  const s = src.replace(/\s+/g, '');
+  const peek = () => s[i];
+  function parseExpr() { let v = parseTerm(); while (peek() === '+' || peek() === '-') { const op = s[i++]; const r = parseTerm(); v = op === '+' ? v + r : v - r; } return v; }
+  function parseTerm() { let v = parseFactor(); while (peek() === '*' || peek() === '/' || peek() === '%') { const op = s[i++]; const r = parseFactor(); v = op === '*' ? v * r : op === '/' ? v / r : v % r; } return v; }
+  function parseFactor() { const v = parseAtom(); if (peek() === '^') { i++; return Math.pow(v, parseFactor()); } return v; }
+  function parseAtom() {
+    if (peek() === '(') { i++; const v = parseExpr(); if (peek() === ')') i++; return v; }
+    if (peek() === '-') { i++; return -parseAtom(); }
+    const m = /^[0-9]*\.?[0-9]+/.exec(s.slice(i));
+    if (!m) throw new Error('bad');
+    i += m[0].length;
+    return parseFloat(m[0]);
+  }
+  const v = parseExpr();
+  if (i < s.length) throw new Error('bad');
+  return v;
+}
+async function termRun(line, print, outEl) {
+  const trimmed = line.trim();
+  const parts = trimmed.split(/\s+/);
+  const cmd = (parts[0] || '').toLowerCase();
+  const arg = trimmed.slice(parts[0].length).trim();
+  print('vision$ ' + line);
+  if (!cmd) return;
+  if (cmd === 'help') return print('Commands:\n  ask <question>   ask Vision (brain + engine)\n  brain <words>    search the brain\n  web <words>      search the web (Google if a key is set, else DuckDuckGo/Bing)\n  google <words>   open a real Google search in a new tab\n  calc <expr>      calculator, e.g. calc (12+8)/4\n  open <page>      chats · plugins · settings · library · scheduled · images · code · projects · browser · terminal\n  crew             list the crew\n  time             current time\n  run <command>    about real shell commands\n  clear            clear the terminal');
+  if (cmd === 'clear') { outEl.textContent = ''; return; }
+  if (cmd === 'time') return print(new Date().toLocaleString());
+  if (cmd === 'crew') return print('Vision (CEO) · JARVIS (coordinator + code) · EDITH (research + images) · FRIDAY (training) · DUM-E (workshop) · U (fetch + watch) · ULTRON (security) · PEPPER (little tasks) · KAREN (planning) · JOCASTA (records)');
+  if (cmd === 'whoami') return print('Vision’s terminal — DUM-E’s console on the Vision site.');
+  if (cmd === 'calc') { try { print(String(calcExpr(arg))); } catch (e) { print('calc: could not parse that — try calc (12+8)/4'); } return; }
+  if (cmd === 'google') { if (arg) { window.open('https://www.google.com/search?q=' + encodeURIComponent(arg), '_blank', 'noopener'); print('Opened Google for “' + arg + '” in a new tab.'); } else print('Usage: google <words>'); return; }
+  if (cmd === 'brain') { const rows = searchBrain(arg, 5); print(rows.length ? rows.map(f => '• ' + f.topic + ' — ' + f.text).join('\n') : 'No brain facts for that.'); return; }
+  if (cmd === 'web') { print('searching…'); let rows = await googleCseSearch(arg); let src = 'Google'; if (!rows) { rows = await webSearchData(arg); src = 'DuckDuckGo / Bing'; } print(rows.length ? 'From ' + src + ':\n' + rows.slice(0, 5).map(r => '• ' + r.title + '\n  ' + r.url).join('\n') : 'No results.'); return; }
+  if (cmd === 'ask') { const p = print('…'); p.textContent = await crewAnswer(CREW.vision.frame, arg); return; }
+  if (cmd === 'open') {
+    const map = { plugins: 'skills', settings: 'setup', library: 'brain', scheduled: 'scheduled', images: 'images', code: 'code', projects: 'projects', browser: 'browser', terminal: 'terminal' };
+    const dest = map[arg.toLowerCase()];
+    if (dest) { pickTab(dest); document.body.classList.remove('rpanel-on'); print('Opened ' + arg + '.'); } else print('No page called “' + arg + '”.');
+    return;
+  }
+  if (cmd === 'run') return print('Real shell commands run in Vision’s own program (vision.py) on the Chromebook and VISION-1 — the run command there is screened by ULTRON. A web page has no shell to give; this terminal runs Vision’s page commands (type help).');
+  print('Unknown command: ' + cmd + ' — type help.');
+}
+if (termIn) termIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const v = termIn.value; termIn.value = ''; termRun(v, tprint, termOut); }
+});
+if (termBox) termBox.addEventListener('click', () => { if (termIn) termIn.focus(); });
+
+/* ---------- right tools panel (OpenCode-style) ---------- */
+const rpTermOut = $('#rpTermOut'), rpTermIn = $('#rpTermIn'), rpTermBox = $('#rpTermBox');
+function rpPrint(text) {
+  const d = document.createElement('div');
+  d.textContent = text;
+  rpTermOut.appendChild(d);
+  rpTermOut.scrollTop = rpTermOut.scrollHeight;
+  return d;
+}
+if (rpTermIn) rpTermIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const v = rpTermIn.value; rpTermIn.value = ''; termRun(v, rpPrint, rpTermOut); }
+});
+if (rpTermBox) rpTermBox.addEventListener('click', () => { if (rpTermIn) rpTermIn.focus(); });
+function rpPick(name) {
+  $$('.rtab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.rp === name)));
+  $$('.rpane').forEach(p => p.classList.toggle('on', p.id === 'rpane-' + name));
+}
+$$('.rtab').forEach(t => t.addEventListener('click', () => rpPick(t.dataset.rp)));
+const rpCloseEl = $('#rpClose');
+if (rpCloseEl) rpCloseEl.addEventListener('click', () => document.body.classList.remove('rpanel-on'));
+const rrBrowser = $('#rrBrowser'), rrTerminal = $('#rrTerminal'), rrPages = $('#rrPages');
+if (rrBrowser) rrBrowser.addEventListener('click', () => rpPick('rweb'));
+if (rrTerminal) rrTerminal.addEventListener('click', () => { rpPick('rterm'); if (rpTermIn) rpTermIn.focus({ preventScroll: true }); });
+if (rrPages) rrPages.addEventListener('click', () => rpPick('rmore'));
+$$('[data-goto]').forEach(bEl => bEl.addEventListener('click', () => {
+  drawerOpen(true);
+  pickTab(bEl.dataset.goto);
+  document.body.classList.remove('rpanel-on');
+}));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { document.body.classList.remove('rpanel-on'); return; }
+  if (e.ctrlKey && e.altKey) {
+    const k = (e.key || '').toLowerCase();
+    if (k === 't') { e.preventDefault(); document.body.classList.add('rpanel-on'); rpPick('rterm'); if (rpTermIn) rpTermIn.focus({ preventScroll: true }); }
+    else if (k === 'b') { e.preventDefault(); document.body.classList.add('rpanel-on'); rpPick('rweb'); }
+    else if (k === 'p') { e.preventDefault(); document.body.classList.add('rpanel-on'); rpPick('rmore'); }
+  }
+});
+
+const PAGE_TITLES = { search: 'Search', brain: 'Library', skills: 'Plugins', memory: 'Memory', honcho: 'Honcho', scheduled: 'Scheduled', images: 'Vision Images', code: 'Vision Code', projects: 'Projects', setup: 'Settings', browser: 'Browser', terminal: 'Terminal' };
+function pickTab(name) {
+  /* Vision Code and Vision Images are gated until release (2026-11-24, his word):
+     every route to them lands on the "Not released yet" pane instead. */
+  if (name === 'code' || name === 'images') {
+    const label = name === 'code' ? 'Vision Code' : 'Vision Images';
+    $$('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.pane === name)));
+    $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-gate'));
+    const gn = $('#gateName'); if (gn) gn.textContent = label;
+    const dt = $('#dTitle'); if (dt) dt.textContent = label;
+    return;
+  }
+  $$('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.pane === name)));
+  $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + name));
+  const dt = $('#dTitle');
+  if (dt) dt.textContent = PAGE_TITLES[name] || 'Vision';
+}
+$$('.tab').forEach(t => t.addEventListener('click', () => pickTab(t.dataset.pane)));
+
+/* ---------- search pane ---------- */
+async function webSearchData(q) {
+  try {
+    const r = await fetch('search.php?q=' + encodeURIComponent(q), { cache: 'no-store', headers: { 'X-Vision-Client': 'vision-1' } });
+    const j = await r.json();
+    return Array.isArray(j.results) ? j.results : [];
+  } catch (e) { return []; }
+}
+
+/* Build 2026-11-29-26 — memory saving removed from the public site (owner
+   decision, audit M1): the page is read-only for memory — the save
+   functions and every save control are gone, and both proxies refuse
+   writes server-side. Search/status are unchanged. */
+
+/* ---------- Supermemory (via server-side proxy, key never exposed) ---------- */
+async function smSearch(q) {
+  try {
+    const r = await fetch('supermemory.php?action=search&q=' + encodeURIComponent(q), { cache: 'no-store', headers: { 'X-Vision-Client': 'vision-1' } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return Array.isArray(j.results) ? j.results : null;
+  } catch (e) { return null; }
+}
+async function smStatus() {
+  try {
+    const r = await fetch('supermemory.php?action=status', { cache: 'no-store', headers: { 'X-Vision-Client': 'vision-1' } });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return !!j.connected;
+  } catch (e) { return false; }
+}
+
+/* ---------- Honcho (via server-side proxy) ---------- */
+async function honchoSearch(q) {
+  try {
+    const r = await fetch('honcho.php?action=search&q=' + encodeURIComponent(q), { cache: 'no-store', headers: { 'X-Vision-Client': 'vision-1' } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return Array.isArray(j.results) ? j.results : null;
+  } catch (e) { return null; }
+}
+async function honchoStatus() {
+  try {
+    const r = await fetch('honcho.php?action=status', { cache: 'no-store', headers: { 'X-Vision-Client': 'vision-1' } });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return !!j.connected;
+  } catch (e) { return false; }
+}
+
+async function googleCseSearch(q) {
+  const key = store.get('gkey', ''); const cx = store.get('gcx', '');
+  if (!key || !cx) return null;
+  try {
+    const url = 'https://www.googleapis.com/customsearch/v1?key=' + encodeURIComponent(key) +
+      '&cx=' + encodeURIComponent(cx) + '&q=' + encodeURIComponent(q) + '&num=10';
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!Array.isArray(j.items)) return null;
+    return j.items.map(it => ({ title: it.title, url: it.link, snippet: it.snippet || '' }));
+  } catch (e) { return null; }
+}
+
+function renderResults(rows) {
+  const box = $('#webres');
+  box.innerHTML = '';
+  if (!rows.length) {
+    box.innerHTML = '<p class="hint">No results. Try the Google button.</p>';
+    return;
+  }
+  for (const r of rows) {
+    const d = document.createElement('div');
+    d.className = 'res';
+    d.innerHTML = '<b></b><p></p><span class="u"></span>';
+    d.querySelector('b').textContent = r.title;
+    d.querySelector('p').textContent = r.snippet || '';
+    d.querySelector('.u').textContent = r.url;
+    d.style.cursor = 'pointer';
+    d.addEventListener('click', () => window.open(r.url, '_blank', 'noopener'));
+    box.appendChild(d);
+  }
+}
+
+async function runWebSearch() {
+  const q = $('#gq').value.trim();
+  if (!q) return;
+  const box = $('#webres');
+  box.innerHTML = '<p class="hint">searching…</p>';
+  let rows = await googleCseSearch(q);
+  let source = 'Google';
+  if (!rows) { rows = await webSearchData(q); source = 'DuckDuckGo / Bing'; }
+  renderResults(rows);
+  const note = $('#whint');
+  if (note) note.textContent = rows.length
+    ? 'Results from ' + source + ', shown here. Click one to open it.'
+    : 'No results — try the Google button for a real Google search.';
+}
+
+$('#wsbtn').addEventListener('click', runWebSearch);
+$('#gq').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); runWebSearch(); } });
+$('#gbtn').addEventListener('click', () => {
+  const q = $('#gq').value.trim();
+  if (q) window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank', 'noopener');
+});
+$('#wkbtn').addEventListener('click', () => {
+  const q = $('#gq').value.trim();
+  if (q) window.open('https://en.wikipedia.org/w/index.php?search=' + encodeURIComponent(q), '_blank', 'noopener');
+});
+
+/* ---------- brain pane ---------- */
+const brl = $('#breload'); if (brl) brl.addEventListener('click', reloadBrain);
+$('#bbtn').addEventListener('click', async () => {
+  const q = $('#bq').value.trim();
+  if (!q) return;
+  await brainReady;
+  const rows = searchBrain(q, 8).map(f => ({
+    title: f.topic || '(untitled)',
+    snippet: (f.text || '').slice(0, 300),
+    url: f.source || 'brain'
+  }));
+  renderBrain(rows);
+});
+$('#bq').addEventListener('keydown', e => { if (e.key === 'Enter') $('#bbtn').click(); });
+
+function renderBrain(rows) {
+  const box = $('#brainres');
+  box.innerHTML = '';
+  if (!rows.length) { box.innerHTML = '<p class="hint">Nothing found.</p>'; return; }
+  for (const r of rows) {
+    const d = document.createElement('div');
+    d.className = 'res';
+    d.innerHTML = '<b></b><p></p><span class="u"></span>';
+    d.querySelector('b').textContent = r.title;
+    d.querySelector('p').textContent = r.snippet;
+    d.querySelector('.u').textContent = r.url;
+    box.appendChild(d);
+  }
+}
+
+/* ---------- skills ---------- */
+const SKILLS = [
+  ['marketing-seo', 'SEO, keywords, audits'], ['brand-voice', 'tone and identity'],
+  ['marketing-content', 'blogs, editorial'], ['marketing-social', 'platforms, cadence'],
+  ['marketing-ads', 'hooks, ad creative'], ['marketing-email', 'flows, deliverability'],
+  ['data-analytics', 'metrics to decisions'], ['sales-outbound', 'ICP, sequences'],
+  ['customer-support', 'tickets, macros'], ['product-management', 'PRDs, roadmap'],
+  ['legal-review', 'contracts, risk clauses'], ['finance-ops', 'P&L, budgets'],
+  ['hr-operations', 'onboarding, JDs'], ['ui-design', 'layout, hierarchy'],
+  ['api-design', 'REST contracts'], ['security-review', 'vuln checks'],
+  ['postgres-patterns', 'schema, indexes'], ['docker-patterns', 'images, compose'],
+  ['e2e-testing', 'Playwright flows'], ['git-workflow', 'branching, commits']
+];
+const SKILL_COLORS = ['#7b61ff', '#ea4335', '#34a853', '#4285f4', '#f29900', '#00897b', '#e5322d', '#5f6368', '#9334e6', '#0b8043'];
+$('#skilllist').innerHTML = SKILLS.map(([n, d], i) => `<div class="sk-tile" title="${d}"><div class="pl-ic" style="background:${SKILL_COLORS[i % SKILL_COLORS.length]}">${n.slice(0, 1).toUpperCase()}</div><span>${n}</span></div>`).join('');
+const plqEl = $('#plq');
+if (plqEl) plqEl.addEventListener('input', () => {
+  const q = plqEl.value.trim().toLowerCase();
+  $$('.pl-card').forEach(c => { c.style.display = (!q || (c.dataset.name || '').includes(q)) ? '' : 'none'; });
+  $$('#skilllist .sk-tile').forEach(r => { r.style.display = (!q || r.textContent.toLowerCase().includes(q)) ? '' : 'none'; });
+});
+const plnoteEl = $('#plnote');
+$$('.pl-add').forEach(bEl => bEl.addEventListener('click', () => {
+  if (bEl.dataset.goto) { pickTab(bEl.dataset.goto); return; }
+  if (plnoteEl && bEl.dataset.note) {
+    plnoteEl.textContent = bEl.dataset.note;
+    plnoteEl.classList.add('show');
+    plnoteEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const old = bEl.textContent;
+    bEl.textContent = '✓';
+    setTimeout(() => { bEl.textContent = old; }, 1400);
+  }
+}));
+
+/* ---------- setup ---------- */
+$('#epping').addEventListener('click', pingEngine);
+function refreshSmStatus() {
+  const st = $('#smstatus'); if (!st) return;
+  st.textContent = 'Checking…';
+  smStatus().then(ok => { if (st) st.textContent = ok ? 'Connected — Supermemory ready.' : 'Not connected (key missing on server).'; });
+}
+refreshSmStatus();
+/* ---------- memory pane ---------- */
+const mbtnEl = $('#mbtn');
+if (mbtnEl) mbtnEl.addEventListener('click', async () => {
+  const q = $('#mq').value.trim();
+  if (!q) return;
+  const box = $('#memres');
+  box.innerHTML = '<p class="hint">searching…</p>';
+  const rows = await smSearch(q);
+  box.innerHTML = '';
+  if (rows === null) { box.innerHTML = '<p class="hint">Not connected. Add your key in Setup.</p>'; return; }
+  if (!rows.length) { box.innerHTML = '<p class="hint">No memories found.</p>'; return; }
+  for (const r of rows) {
+    const d = document.createElement('div');
+    d.className = 'res';
+    d.innerHTML = '<b></b><p></p>';
+    d.querySelector('b').textContent = r.title || 'memory';
+    d.querySelector('p').textContent = r.snippet || '';
+    box.appendChild(d);
+  }
+});
+const mqEl = $('#mq');
+if (mqEl) mqEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (mbtnEl) mbtnEl.click(); } });
+/* ---------- Honcho pane ---------- */
+const hbtnEl = $('#hbtn');
+if (hbtnEl) hbtnEl.addEventListener('click', async () => {
+  const q = $('#hq').value.trim();
+  if (!q) return;
+  const box = $('#honres');
+  box.innerHTML = '<p class="hint">searching…</p>';
+  const rows = await honchoSearch(q);
+  box.innerHTML = '';
+  if (rows === null) { box.innerHTML = '<p class="hint">Not connected. Check server config.</p>'; return; }
+  if (!rows.length) { box.innerHTML = '<p class="hint">No memories found.</p>'; return; }
+  for (const r of rows) {
+    const d = document.createElement('div');
+    d.className = 'res';
+    d.innerHTML = '<b></b><p></p>';
+    d.querySelector('b').textContent = r.title || 'memory';
+    d.querySelector('p').textContent = r.snippet || '';
+    box.appendChild(d);
+  }
+});
+const hqEl = $('#hq');
+if (hqEl) hqEl.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (hbtnEl) hbtnEl.click(); } });
+function refreshHonchoStatus() {
+  const st = $('#hconnstatus'); if (!st) return;
+  st.textContent = 'Checking…';
+  honchoStatus().then(ok => { if (st) st.textContent = ok ? 'Connected — Honcho ready.' : 'Not connected (key missing on server).'; });
+}
+refreshHonchoStatus();
+const gkeyEl = $('#gkey'); const gcxEl = $('#gcx');
+if (gkeyEl) gkeyEl.value = store.get('gkey', '');
+if (gcxEl) gcxEl.value = store.get('gcx', '');
+function refreshGStatus() {
+  const st = $('#gstatus'); if (!st) return;
+  const k = store.get('gkey', ''); const c = store.get('gcx', '');
+  st.textContent = (k && c) ? 'Connected — searches use Google.' : 'Not connected — searches use DuckDuckGo/Bing.';
+}
+refreshGStatus();
+const gsaveEl = $('#gsave');
+if (gsaveEl) gsaveEl.addEventListener('click', () => {
+  store.set('gkey', (gkeyEl.value || '').trim());
+  store.set('gcx', (gcxEl.value || '').trim());
+  refreshGStatus();
+});
+const gtestEl = $('#gtest');
+if (gtestEl) gtestEl.addEventListener('click', async () => {
+  store.set('gkey', (gkeyEl.value || '').trim());
+  store.set('gcx', (gcxEl.value || '').trim());
+  refreshGStatus();
+  const st = $('#gstatus');
+  const rows = await googleCseSearch('test');
+  if (st) st.textContent = rows ? ('OK — ' + rows.length + ' results returned.') : 'Failed — check key and CX.';
+});
+
+$('#modeBrain').addEventListener('click', () => { store.set('mode', 'brain'); $('#modeNote').textContent = 'Brain only: answers come from the built-in brain, fully offline.'; paintStatus(); });
+$('#modeAuto').addEventListener('click', () => { store.set('mode', 'auto'); $('#modeNote').textContent = 'Brain + model: the brain grounds the answer, the model writes it and can go beyond the brain.'; paintStatus(); });
+const sTotalEl = $('#sTotal'); if (sTotalEl) sTotalEl.textContent = '—';
+
+/* deep link: ?q= */
+pingEngine();
+window.addEventListener('load', () => {
+  paintStatus();
+  const q = new URLSearchParams(location.search).get('q');
+  if (q) { $('#q').value = q; $('#composer').requestSubmit(); }
+});
+</script>
+
+<script>
+/* ---------- shell wiring ---------- */
+(function () {
+  const side = document.getElementById('side');
+  const collapse = document.getElementById('collapseSide');
+  if (collapse) collapse.addEventListener('click', () => {
+    const c = document.body.classList.toggle('side-collapsed');
+    collapse.title = c ? 'Expand sidebar' : 'Collapse sidebar';
+  });
+  const openSide = document.getElementById('openSide');
+  if (openSide) openSide.addEventListener('click', () => document.body.classList.remove('side-collapsed'));
+  if (window.innerWidth <= 768) document.body.classList.add('side-collapsed');
+  document.addEventListener('click', e => {
+    if (window.innerWidth <= 768 && e.target.closest && e.target.closest('.side-nav-item, #newChat')) document.body.classList.add('side-collapsed');
+  });
+
+  const newChat = document.getElementById('newChat');
+  if (newChat) newChat.addEventListener('click', () => {
+    const th = document.getElementById('thread');
+    if (th) th.innerHTML = '';
+    const st = document.getElementById('stage');
+    if (st) { st.classList.remove('has-thread'); st.classList.remove('orb-docked'); }
+    const q = document.getElementById('q');
+    if (q) { q.value = ''; q.style.height = 'auto'; q.focus(); }
+    document.body.classList.remove('drawer-open');
+  });
+
+  document.querySelectorAll('.side-nav-item').forEach(b => {
+    b.addEventListener('click', () => {
+      const name = b.dataset.pane;
+      document.body.classList.add('drawer-open');
+      if (typeof pickTab === 'function') pickTab(name);
+      const focusMap = { search: 'gq', brain: 'bq' };
+      const id = focusMap[name];
+      if (id) setTimeout(() => { const el = document.getElementById(id); if (el) el.focus({ preventScroll: true }); }, 240);
+    });
+  });
+
+  // think toggle
+  const think = document.getElementById('thinkToggle');
+  if (think) think.addEventListener('click', () => {
+    think.classList.toggle('on');
+    const on = think.classList.contains('on');
+    store.set('think', on);
+    if (on && !window.__modelProven) {
+      const q = document.getElementById('q');
+      if (q) {
+        const old = q.placeholder;
+        q.placeholder = 'Think is on — it sharpens the engine’s answers, and the engine isn’t live yet';
+        setTimeout(() => { q.placeholder = old || 'Ask anything'; }, 5200);
+      }
+    }
+  });
+  if (think && store.get('think', false)) think.classList.add('on');
+
+  // recents from localStorage — objects {q, label, pinned, locked, archived, project};
+  // older saves were plain strings and are upgraded on load.
+  const RECENT_PROJECTS = ['Vision', 'VisionX', 'Zero AI', 'StudyPlus', 'OpenJarvis'];
+  function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function loadRecents() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem('vision.recents') || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.map(x => typeof x === 'string'
+      ? { q: x, label: x, pinned: false, locked: false, archived: false, project: '', autoLabel: false }
+      : Object.assign({ q: '', label: '', pinned: false, locked: false, archived: false, project: '', autoLabel: false }, x));
+  }
+  function saveRecents(list) { try { localStorage.setItem('vision.recents', JSON.stringify(list)); } catch (e) {} }
+  let toastTimer = null;
+  function toast(msg) {
+    const t = document.getElementById('toast');
+    if (!t) return;
+    t.textContent = msg;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  }
+  const PIN_SVG = '<svg class="ric" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 3h6l-1 7 3 3H7l3-3-1-7z"/></svg>';
+  const LOCK_SVG = '<svg class="ric" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  function recentRowHtml(it, idx) {
+    const label = escHtml(it.label || it.q);
+    const icons = (it.pinned ? PIN_SVG : '') + (it.locked ? LOCK_SVG : '');
+    return `<div class="recent-row" data-idx="${idx}"><button class="recent" data-q="${encodeURIComponent(it.q)}">${icons}${label}</button><button class="recent-dots" data-i="${idx}" title="Options" aria-label="Options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><button class="recent-x" data-i="${idx}" title="Remove">×</button></div>`;
+  }
+  function renderProjectChats() {
+    const host = document.getElementById('projectChats');
+    if (!host) return;
+    const list = loadRecents();
+    const byProj = {};
+    list.forEach(it => { if (it.project) { (byProj[it.project] = byProj[it.project] || []).push(it); } });
+    const names = Object.keys(byProj);
+    if (!names.length) { host.innerHTML = ''; return; }
+    host.innerHTML = '<h4 style="margin-top:18px">Chats by project</h4>' + names.map(n =>
+      `<p class="owner" style="margin-top:8px">${escHtml(n)}</p>` + byProj[n].map(it =>
+        `<div class="res proj-chat" data-q="${encodeURIComponent(it.q)}"><b>${escHtml(it.label || it.q)}</b></div>`).join('')
+    ).join('');
+    host.querySelectorAll('.proj-chat').forEach(el => el.addEventListener('click', () => {
+      const inp = document.getElementById('q');
+      if (inp) { inp.value = decodeURIComponent(el.dataset.q); inp.focus(); }
+      document.body.classList.remove('drawer-open');
+    }));
+  }
+  function renderRecents() {
+    const box = document.getElementById('recents');
+    if (!box) return;
+    const list = loadRecents();
+    const active = list.map((it, idx) => ({ it, idx })).filter(x => !x.it.archived);
+    active.sort((a, b) => (b.it.pinned ? 1 : 0) - (a.it.pinned ? 1 : 0));
+    box.innerHTML = active.map(x => recentRowHtml(x.it, x.idx)).join('');
+    const arch = list.map((it, idx) => ({ it, idx })).filter(x => x.it.archived);
+    const archHead = document.getElementById('archHead');
+    const archBox = document.getElementById('archivedBox');
+    if (archHead && archBox) {
+      archHead.hidden = arch.length === 0;
+      const cnt = document.getElementById('archCount');
+      if (cnt) cnt.textContent = arch.length ? '(' + arch.length + ')' : '';
+      archBox.innerHTML = arch.map(x => recentRowHtml(x.it, x.idx)).join('');
+    }
+    [box, archBox].forEach(host => {
+      if (!host) return;
+      host.querySelectorAll('.recent').forEach(b => {
+        b.addEventListener('click', () => {
+          const q = decodeURIComponent(b.dataset.q);
+          const inp = document.getElementById('q');
+          if (inp) { inp.value = q; inp.focus(); inp.dispatchEvent(new Event('input', { bubbles: true })); }
+        });
+      });
+      host.querySelectorAll('.recent-x').forEach(x => {
+        x.addEventListener('click', e => {
+          e.stopPropagation();
+          const l = loadRecents();
+          const it = l[Number(x.dataset.i)];
+          if (it && it.locked) { toast('That chat is locked — unlock it first.'); return; }
+          l.splice(Number(x.dataset.i), 1);
+          saveRecents(l);
+          renderRecents();
+        });
+      });
+      host.querySelectorAll('.recent-dots').forEach(d => {
+        d.addEventListener('click', e => {
+          e.stopPropagation();
+          openRecentMenu(Number(d.dataset.i), d);
+        });
+      });
+    });
+    renderProjectChats();
+  }
+  let menuIdx = null;
+  function closeRecentMenu() {
+    const m = document.getElementById('recentMenu');
+    if (m) m.hidden = true;
+    menuIdx = null;
+  }
+  function openRecentMenu(idx, anchor) {
+    const m = document.getElementById('recentMenu');
+    if (!m) return;
+    if (menuIdx === idx && !m.hidden) { closeRecentMenu(); return; }
+    menuIdx = idx;
+    fillRecentMenu(idx, false);
+    m.hidden = false;
+    const r = anchor.getBoundingClientRect();
+    m.style.left = Math.max(8, Math.min(r.right - 230, window.innerWidth - 238)) + 'px';
+    const below = r.bottom + 4;
+    m.style.top = (below + 300 > window.innerHeight ? Math.max(8, r.top - 304) : below) + 'px';
+  }
+  function fillRecentMenu(idx, showProjects) {
+    const m = document.getElementById('recentMenu');
+    const it = loadRecents()[idx];
+    if (!it) { closeRecentMenu(); return; }
+    if (showProjects) {
+      m.innerHTML = `<button class="rmi" data-act="back">‹ Move to project</button>` +
+        RECENT_PROJECTS.map(n => `<button class="rmi" data-act="proj" data-p="${escHtml(n)}">${escHtml(n)}${it.project === n ? '<span class="rk">✓</span>' : ''}</button>`).join('') +
+        `<button class="rmi" data-act="proj" data-p="">No project${!it.project ? '<span class="rk">✓</span>' : ''}</button>`;
+    } else {
+      m.innerHTML =
+        `<button class="rmi" data-act="pin">${it.pinned ? 'Unpin' : 'Pin'}<span class="rk">P</span></button>` +
+        `<button class="rmi" data-act="rename">Rename<span class="rk">R</span></button>` +
+        `<button class="rmi" data-act="share">Share</button>` +
+        `<button class="rmi" data-act="lock">${it.locked ? 'Unlock' : 'Lock'}</button>` +
+        `<button class="rmi" data-act="move">Move to project<span class="rk">›</span></button>` +
+        `<button class="rmi" data-act="archive">${it.archived ? 'Unarchive' : 'Archive'}<span class="rk">A</span></button>` +
+        `<button class="rmi danger" data-act="delete">Delete</button>`;
+    }
+    m.querySelectorAll('.rmi').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation();
+      recentAction(b.dataset.act, idx, b.dataset.p || '');
+    }));
+  }
+  function recentAction(act, idx, proj) {
+    const list = loadRecents();
+    const it = list[idx];
+    if (!it) { closeRecentMenu(); return; }
+    if (act === 'back') { fillRecentMenu(idx, false); return; }
+    if (act === 'move') { fillRecentMenu(idx, true); return; }
+    if (act === 'proj') {
+      it.project = proj;
+      saveRecents(list);
+      closeRecentMenu();
+      renderRecents();
+      toast(proj ? 'Moved to ' + proj + ' — find it on the Projects page.' : 'Removed from its project.');
+      return;
+    }
+    closeRecentMenu();
+    if (act === 'pin') { it.pinned = !it.pinned; saveRecents(list); renderRecents(); return; }
+    if (act === 'lock') { it.locked = !it.locked; saveRecents(list); renderRecents(); toast(it.locked ? 'Locked — it cannot be renamed or deleted until you unlock it.' : 'Unlocked.'); return; }
+    if (act === 'archive') { it.archived = !it.archived; saveRecents(list); renderRecents(); toast(it.archived ? 'Archived — find it under Archived in the sidebar.' : 'Back in Recents.'); return; }
+    if (act === 'delete') {
+      if (it.locked) { toast('That chat is locked — unlock it first.'); return; }
+      list.splice(idx, 1);
+      saveRecents(list);
+      renderRecents();
+      return;
+    }
+    if (act === 'share') {
+      const done = () => toast('Copied — Vision chats live in this browser, so Share copies the question text.');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(it.q).then(done, done);
+      else done();
+      return;
+    }
+    if (act === 'rename') {
+      if (it.locked) { toast('That chat is locked — unlock it first.'); return; }
+      startRename(idx);
+      return;
+    }
+  }
+  function startRename(idx) {
+    const row = document.querySelector('.recent-row[data-idx="' + idx + '"]');
+    if (!row) return;
+    const btn = row.querySelector('.recent');
+    const it = loadRecents()[idx];
+    if (!btn || !it) return;
+    const input = document.createElement('input');
+    input.className = 'recent-rename';
+    input.value = it.label || it.q;
+    btn.replaceWith(input);
+    input.focus();
+    input.select();
+    let done = false;
+    const commit = save => {
+      if (done) return;
+      done = true;
+      if (save) {
+        const l = loadRecents();
+        if (l[idx]) { l[idx].label = input.value.trim() || l[idx].q; l[idx].autoLabel = false; saveRecents(l); }
+      }
+      renderRecents();
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+      if (e.key === 'Escape') { e.stopPropagation(); commit(false); }
+    });
+    input.addEventListener('blur', () => commit(true));
+  }
+  document.addEventListener('mousedown', e => {
+    const m = document.getElementById('recentMenu');
+    if (m && !m.hidden && !m.contains(e.target)) closeRecentMenu();
+  });
+  document.addEventListener('keydown', e => {
+    const m = document.getElementById('recentMenu');
+    if (!m || m.hidden || menuIdx === null) return;
+    if (e.key === 'Escape') { closeRecentMenu(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const k = e.key.toLowerCase();
+    if (k === 'p') { e.preventDefault(); recentAction('pin', menuIdx, ''); }
+    if (k === 'r') { e.preventDefault(); recentAction('rename', menuIdx, ''); }
+    if (k === 'a') { e.preventDefault(); recentAction('archive', menuIdx, ''); }
+  });
+  const archHeadEl = document.getElementById('archHead');
+  if (archHeadEl) archHeadEl.addEventListener('click', () => {
+    const b = document.getElementById('archivedBox');
+    if (b) b.hidden = !b.hidden;
+  });
+  renderRecents();
+
+  /* ----- Meta-style auto-titles (build 2026-11-30-29) -----
+     A new chat never shows its raw question in Recents: it gets a short
+     topical title instantly from the local heuristic below, then the
+     engine may upgrade it in the background via the same api.php path
+     askModel() uses. The upgrade lands only while the item is still
+     auto-titled — a manual rename clears autoLabel, and locked chats
+     are never retitled. Existing stored recents are NOT rewritten:
+     only chats created from this build on get auto-titles. */
+  const TITLE_SMALL = new Set(['a', 'an', 'the', 'of', 'in', 'on', 'to', 'and', 'or', 'for', 'with', 'my', 'is', 'are', 'at', 'by', 'from', 'about', 'into', 'vs']);
+  const TITLE_ACRO = { ai: 'AI', api: 'API', vex: 'VEX', html: 'HTML', css: 'CSS', cpu: 'CPU', gpu: 'GPU', usb: 'USB', pdf: 'PDF', faq: 'FAQ' };
+  function titleCaseWords(words) {
+    return words.map((w, i) => {
+      const low = w.toLowerCase();
+      if (TITLE_ACRO[low]) return TITLE_ACRO[low];
+      if (i > 0 && TITLE_SMALL.has(low)) return low;
+      return low.charAt(0).toUpperCase() + low.slice(1);
+    }).join(' ');
+  }
+  // Leading filler, stripped repeatedly, longest match first.
+  const TITLE_FILLER = [
+    'hey vision', 'hi vision', 'ok vision', 'okay vision', 'vision',
+    'please', 'can you', 'could you', 'would you', 'will you', 'can u',
+    'help me to', 'help me', 'i need you to', 'i want you to', 'i need', 'i want',
+    'tell me about', 'tell me', 'show me', 'give me', 'let me know',
+    'what is the', 'what is', "what's the", "what's", 'what are the', 'what are',
+    'how do i', 'how can i', 'how do you', 'how to', 'how is', 'how are',
+    'why is', 'why does', 'why do', 'when is', 'when does', 'where is', 'where can i',
+    'who is', 'who was', 'is there a', 'is there', 'do you know',
+    'write me a', 'write me', 'write a', 'write an', 'write',
+    'make me a', 'make me', 'make a', 'make an', 'create a', 'create an', 'create',
+    'explain', 'describe', 'find me', 'find', 'get me', 'get'
+  ].sort((a, b) => b.length - a.length);
+  function autoTitle(q) {
+    let s = String(q || '').replace(/\s+/g, ' ').trim();
+    let low = s.toLowerCase();
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const f of TITLE_FILLER) {
+        if (low === f || low.startsWith(f + ' ') || low.startsWith(f + ',')) {
+          s = s.slice(f.length).replace(/^[\s,]+/, '');
+          low = s.toLowerCase();
+          changed = true;
+          break;
+        }
+      }
+    }
+    s = s.replace(/\s+(please|for me|right now|thanks|thank you)$/i, '');
+    s = s.replace(/[\s?.!]+$/, '').replace(/^(the|a|an)\s+/i, '');
+    let words = s.split(/\s+/).map(w => w.replace(/^[^a-z0-9]+|[^a-z0-9'&-]+$/gi, '')).filter(Boolean);
+    if (!words.length) words = String(q || '').trim().split(/\s+/).filter(Boolean).slice(0, 5);
+    words = words.slice(0, 5);
+    while (words.length > 1 && TITLE_SMALL.has(words[words.length - 1].toLowerCase())) words.pop();
+    let t = titleCaseWords(words);
+    while (t.length > 34 && words.length > 1) {
+      words.pop();
+      while (words.length > 1 && TITLE_SMALL.has(words[words.length - 1].toLowerCase())) words.pop();
+      t = titleCaseWords(words);
+    }
+    if (t.length > 34) t = t.slice(0, 34).trim();
+    return t || String(q || '').slice(0, 34);
+  }
+  /* Hard sanitize for the engine's title: first line only, no quotes or
+     trailing period, plain words only, 2-6 words, <= 40 chars, and never
+     an echo of the question itself. Anything doubtful -> null (the
+     heuristic title stands). */
+  function cleanEngineTitle(raw, q) {
+    if (!raw) return null;
+    let t = String(raw).split('\n')[0].trim();
+    t = t.replace(/^title\s*:\s*/i, '');
+    t = t.replace(/^["'`“”‘’]+|["'`“”‘’]+$/g, '').trim();
+    t = t.replace(/[.!?]+$/, '').replace(/\s+/g, ' ').trim();
+    if (!t || t.length > 40) return null;
+    if (/[^a-z0-9 '&\-]/i.test(t)) return null;
+    const words = t.split(' ');
+    if (words.length < 2 || words.length > 6) return null;
+    const norm = s => s.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+    const nt = norm(t), nq = norm(q);
+    if (!nt || nt === nq) return null;
+    if (nq.startsWith(nt) && nt.length > nq.length * 0.7) return null;
+    return titleCaseWords(words);
+  }
+  /* Background upgrade: fire-and-forget, never awaited by the ask flow,
+     every failure silent (engine offline -> the heuristic title stands). */
+  function upgradeTitle(qText, heuristic) {
+    (async () => {
+      try {
+        const ac = new AbortController();
+        const timer = setTimeout(() => ac.abort(), 30000);
+        let txt = null;
+        try {
+          const r = await fetch('api.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Vision-Client': 'vision-1' },
+            body: JSON.stringify({
+              model: 'auto',
+              messages: [
+                { role: 'system', content: 'You name chat conversations. Reply with ONLY a short title — no quotes, no period, no explanation.' },
+                { role: 'user', content: 'Give a 2-5 word title for a chat that starts with this question. Reply with ONLY the title, Title Case, no quotes, no period.\n\nQuestion: ' + qText }
+              ],
+              temperature: 0.3,
+              max_tokens: 16
+            }),
+            signal: ac.signal
+          });
+          if (!r.ok) return;
+          const j = await r.json();
+          txt = j && j.choices && j.choices[0] && j.choices[0].message ? j.choices[0].message.content : null;
+        } finally { clearTimeout(timer); }
+        const title = cleanEngineTitle(txt, qText);
+        if (!title || title === heuristic) return;
+        const list = loadRecents();
+        const it = list.find(x => x.q === qText);
+        if (!it || !it.autoLabel || it.locked) return;
+        if (it.label !== heuristic) return;
+        it.label = title;
+        saveRecents(list);
+        renderRecents();
+      } catch (e) { /* titles are decoration — never surface failures */ }
+    })();
+  }
+
+  // push a recent when a real question is asked
+  const origSubmit = document.getElementById('composer');
+  if (origSubmit) origSubmit.addEventListener('submit', () => {
+    const inp = document.getElementById('q');
+    const v = inp ? inp.value.trim() : '';
+    if (!v || v.charAt(0) === '/') return;
+    const text = v.slice(0, 46);
+    let list = loadRecents();
+    const at = list.findIndex(x => x.q === text);
+    let freshTitle = null;
+    if (at >= 0) { const [it] = list.splice(at, 1); list.unshift(it); }
+    else {
+      freshTitle = autoTitle(text);
+      list.unshift({ q: text, label: freshTitle, autoLabel: true, pinned: false, locked: false, archived: false, project: '' });
+    }
+    saveRecents(list.slice(0, 12));
+    renderRecents();
+    if (freshTitle !== null) upgradeTitle(text, freshTitle);
+  }, true);
+
+  // Esc closes drawer
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.body.classList.contains('drawer-open')) {
+      document.body.classList.remove('drawer-open');
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      const q = document.getElementById('q');
+      if (q) { q.focus(); q.select(); }
+    }
+  });
+})();
+</script>
+
+<script>
+/* Vision orb — animated particle sphere on the welcome stage.
+   Apple-smooth edition: soft pre-rendered sprite dots, a coherent liquid warp
+   (neighbouring points move together), a per-dot twinkle — the shimmer he
+   loves — slow breathing, delta-time motion so it glides identically at
+   60Hz and 120Hz, gentle ease-in on load. */
+(function(){
+  var cv = document.getElementById('orbCanvas');
+  if (!cv || !cv.getContext) return;
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height, CX = W/2, CY = H/2, R = W*0.36;
+  /* one soft dot, pre-rendered — drawImage beats 1,500 arc fills per frame */
+  var sprite = document.createElement('canvas'); sprite.width = sprite.height = 64;
+  var sctx = sprite.getContext('2d');
+  var g = sctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,198,112,1)');
+  g.addColorStop(0.35, 'rgba(255,166,66,0.85)');
+  g.addColorStop(1, 'rgba(255,140,40,0)');
+  sctx.fillStyle = g; sctx.fillRect(0, 0, 64, 64);
+  var N = 1500, pts = [], GA = Math.PI * (3 - Math.sqrt(5));
+  for (var i = 0; i < N; i++) {
+    var y = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - y*y)), th = GA * i;
+    pts.push({ x: Math.cos(th)*rad, y: y, z: Math.sin(th)*rad, lon: th,
+               ph: Math.random()*Math.PI*2, tw: 0.7 + Math.random()*1.3 });
+  }
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var emptyEl = document.getElementById('empty');
+  var TILT = 0.42, cosT = Math.cos(TILT), sinT = Math.sin(TILT);
+  function draw(time, intro) {
+    ctx.clearRect(0, 0, W, H);
+    var breathe = 1 + 0.016 * Math.sin(time * 0.45);
+    var scale = breathe * intro;
+    /* faint orbit ring, like the reference UI */
+    ctx.beginPath();
+    ctx.strokeStyle = 'rgba(255,170,80,' + (0.20 * intro).toFixed(3) + ')';
+    ctx.lineWidth = 1.4;
+    ctx.arc(CX, CY, R * 1.22 * scale, 0, Math.PI * 2);
+    ctx.stroke();
+    var rot = time * 0.11, cosR = Math.cos(rot), sinR = Math.sin(rot);
+    for (var j = 0; j < N; j++) {
+      var p = pts[j];
+      /* coherent warp: two slow waves travel over the surface */
+      var w = 1 + 0.045 * Math.sin(2.0 * p.lon + time * 0.7 + 2.5 * p.y)
+                + 0.030 * Math.sin(6.0 * p.y - time * 0.5 + p.lon)
+                + 0.055 * Math.sin(time * 2.2 + p.ph);   /* the shimmer, full strength */
+      var x = p.x * w, y = p.y * w, z = p.z * w;
+      var x1 = x * cosR - z * sinR, z1 = x * sinR + z * cosR;
+      var y2 = y * cosT - z1 * sinT, z2 = y * sinT + z1 * cosT;
+      var depth = (z2 + 1) / 2;               /* 0 back, 1 front */
+      var sx = CX + x1 * R * scale, sy = CY + y2 * R * scale;
+      var s = 2.2 + depth * 5.4;
+      var twinkle = 0.58 + 0.42 * Math.sin(time * p.tw + p.ph);   /* the sparkle */
+      ctx.globalAlpha = (0.10 + depth * 0.85) * intro * twinkle;
+      ctx.drawImage(sprite, sx - s/2, sy - s/2, s, s);
+    }
+    ctx.globalAlpha = 1;
+  }
+  if (reduce) { draw(2.0, 1); return; }
+  var start = null, last = 0, simT = 0;
+  (function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden) { last = 0; return; }
+    if (emptyEl && emptyEl.getClientRects().length === 0) { last = 0; return; }  /* chat open: rest */
+    if (!start) start = now;
+    if (!last) last = now;
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    simT += dt;
+    var intro = Math.min(1, (now - start) / 900);
+    intro = 1 - Math.pow(1 - intro, 3);       /* ease-out cubic */
+    draw(simT, 0.35 + 0.65 * intro);
+  })(0);
+})();
+</script>
+<script>
+/* Register the service worker so Chrome offers the real "Install Vision"
+   dialog (with the full-circle maskable icon) instead of a shortcut.
+   Guarded: if registration fails, the site works exactly as before. */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js').catch(function () {});
+  });
+}
+</script>
+
+</body>
+</html>
